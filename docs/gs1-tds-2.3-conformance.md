@@ -2,7 +2,7 @@
 
 ## 规范版本与项目终点
 
-本项目将 **GS1 EPC Tag Data Standard (TDS) Release 2.3.0** 定为规范基线；该版本于 2025-10-31 发布。Tag Data Translation (TDT) **2.2.0** 作为机器可读定义/参考转换资料。版本固定，避免“遵循 GS1 标准”而没有可核对版本。
+本项目将 **GS1 EPC Tag Data Standard (TDS) Release 2.3.0** 定为规范基线；该版本标注为 2025 年 10 月 Ratified。Tag Data Translation (TDT) **2.2.0** 作为机器可读定义/参考转换资料。版本固定，避免“遵循 GS1 标准”而没有可核对版本。
 
 项目终点不是实现整个 TDS/TDT，而是对下列六种 **96-bit EPC binary encoding scheme**，完整实现并逐项验证它们在 TDS 2.3.0 中适用的标识字段、filter、partition、header、96 位布局、tag URI / pure-identity URI 映射及规范化输入输出：SGTIN-96、SSCC-96、SGLN-96、GRAI-96、数字型 GIAI-96、GDTI-96。验证还应覆盖所有合法 partition 选择、字段位宽/数值边界、filter 范围、96 位字节序、非法输入拒绝和 URI↔编码往返。规范条款范围锁定为 TDS 2.3.0 的 EPC 身份/Tag URI 定义（相关 §§6、10、12.3），EPC Binary Encoding 通用与 scheme-specific 规则（§§14、14.6 中六种对应子节），以及翻译组件符合性要求（§18.2.3）中与上述转换直接相关的条款。该“项目终点”是限定范围的完整符合性目标，不等同于已获得 GS1 认证，也不代表完整 TDS/TDT 支持。
 
@@ -10,16 +10,38 @@ TDS 2.3.0 新增的 “++” schemes、其他 EPC schemes/编码长度、TDS 中
 
 ## 六种编码的覆盖矩阵
 
-| Scheme | 已实现的输入/输出 | 仓库中的主要验证 | 当前官方差分证据 |
-| --- | --- | --- | --- |
-| SGTIN-96 | tag URI、identity URI+显式 filter、96-bit hex/bytes/bits | known vector、七个 partition 往返、字段/filter/hex 边界拒绝 | TDT 向量 1 条 |
-| SSCC-96 | 同上 | 七个 partition 往返、header、identity/filter 往返 | TDT 向量 1 条 |
-| SGLN-96 | 同上，含空 extension | 七个 partition 往返、location extension、header | TDT 向量 1 条 |
-| GRAI-96 | 同上，含可空 serial | 七个 partition 往返、serial 上界、header | TDT 向量 1 条 |
-| 数字型 GIAI-96 | 同上 | 七个 company-prefix 长度边界、identity/filter 往返 | TDT 向量 1 条 |
-| GDTI-96 | 同上 | 七个 partition 往返、41-bit serial 上界、header | TDT 向量 1 条 |
+| Scheme | 已实现的输入/输出 | 独立规范向量 | 固定 TDT 编码一致 | 固定 TDT 解码一致 |
+| --- | --- | ---: | ---: | ---: |
+| SGTIN-96 | tag URI、identity URI+filter、96-bit hex/bytes/bits | 168/168 | 168/168 | 168/168 |
+| SSCC-96 | 同上；保留 24 位必须为 0 | 168/168 | 168/168 | 168/168 |
+| SGLN-96 | 同上；partition 0 的 location reference 为空，extension 必填 | 168/168 | 168/168 | 144/168 |
+| GRAI-96 | 同上；partition 0 的 asset type 为空，serial 必填 | 168/168 | 168/168 | 144/168 |
+| 数字型 GIAI-96 | 同上；asset reference 使用最高 62 位整数字段 | 168/168 | 120/168 | 120/168 |
+| GDTI-96 | 同上；partition 0 的 document type 为空，serial 必填 | 168/168 | 168/168 | 144/168 |
 
-每个 partition 的回归测试验证可解析输入在 encode→decode 后保持 tag URI；这是分区边界/往返覆盖，不是对全部十进制输入值的穷举。当前已留存的官方 TDT 差分为每种 scheme 一条，共 6/6；不能将其描述成整个官方语料库或所有边界值均已差分验证。新增回归测试将 8 个 3-bit filter 值分别应用于 6 种 scheme，共检查 48 个编码/解码 URI 往返；每种 scheme 的 partition 边界、字段拒绝仍由其他本地测试覆盖。filter 全值测试是本地性质回归，不是额外官方 TDT 差分。要把项目终点宣称为已达到，仍应持续补充 TDT 2.2.0 可复现的全 partition/reference-vector 对照，并将生成的固定样本与测试输出纳入仓库。
+### 独立预期及边界回归
+
+`scripts/generate_tds_vectors.py` 是独立 Python 大整数 oracle，手工转录六种规范位布局和分区宽度，不读取、不导入、不调用 MoonEPC。固定输出为 `tds_vectors_test.mbt`：1008 条正向样本（6 × 7 partitions × 8 filters × 3 配置：零值、最大值、非对称值），同时核验 typed/generic URI、hex、bytes、bits、identity+显式 filter。GIAI 样本包含超出 JavaScript 安全整数范围的数值。另有 83 条非法二进制（含十进制容量溢出和 partition 7）及 448 条非法数字/filter URI。执行 `python3 scripts/generate_tds_vectors.py --check` 检查固定数据完整性，再运行四目标测试；重新生成后应执行 `moon fmt`。
+
+`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 50 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 50/50。固定工具链为 `1.0.0-rc1+3c0520448`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
+
+### 固定官方参考实现及真实差异
+
+复现参考比较（需要 Python 3.10+、Node 20+ 和 HTTPS 访问 GitHub）：
+
+```sh
+python3 scripts/compare_gs1_reference.py
+```
+
+脚本下载固定 revision 的 JS 与 JSON ZIP，核对内置 SHA-256 后执行原样转换器；只在临时目录加载上游资料，不改写上游算法、不将其复制进本项目发行包。可用 `--source-dir` 指定包含 `tdt-TDTtranslator.js` 和 `tdt-TDT_JSON_artefacts.zip` 的离线目录，仍执行相同摘要检查；`--output` 可保存完整结果。比较的预期来自独立规范 oracle，实际库对这些预期的核验由四目标 MoonBit 测试完成。成功退出表示计数与已分类差异可复现，不表示参考实现全部比较通过。
+
+
+参考为 [gs1/TDT](https://github.com/gs1/TDT/tree/a655cc35bff6bad4f60b41c4d40d324e4caaef77) 的 `a655cc35bff6bad4f60b41c4d40d324e4caaef77`，上游 README 标注 TDS 2.2 / TDT 2.2，而本项目规范基线为 TDS 2.3.0。比较执行未修改的 `TDTtranslator.js` 与同 revision 的 JSON ZIP，显式提供 GCP 长度及 filter，不启用真实 GCP 分配查询。上述 1008 条输入为独立合成数据，不是官方发布的测试语料，也不证明任何前缀真实获分配。原样比较结果：编码 **960/1008**、解码 **888/1008** 一致，不能记作 1008/1008。
+
+- **72 条解码差异**：SGLN/GRAI/GDTI 的 partition 0，参考输出把零位数字字段写成 `0`；MoonEPC 保持空字段。TDS 2.3.0 §14.4.3 明确 K=0 时该字段为空，产生相邻的两个点。例如 SGLN 的 `...123456789012..1`，不是 `...123456789012.0.1`。
+- **48 条 GIAI 编码差异及同样 48 条解码差异**：partition 4/5/6 的最大值与非对称值超过 `2^53-1`。固定参考 JS 在一般翻译路径对字段调用 `parseInt`（解码行 2132，编码行 2422），发生 Number 精度损失；MoonEPC 与独立 Python 大整数布局一致。例：`urn:epc:tag:giai-96:0.99999999.36028797018963967` 应为 `3412faf07fffffffffffffff`，固定参考编码却为 `3412FAF07FC00000000000000`，解码末段为 `36028797018963970`。TDS §14.4.4 与 GIAI-96 partition 表允许该位宽范围，不能为匹配参考错误而截断。
+
+这些差异依据具体输入、固定上游代码和规范判定，不修改参考算法、不将差异转换为“通过”。原有六个代表性向量仍全部一致。标准及参考实现不随本项目复制；MoonEPC 独立源码和生成的合成测试按 Apache-2.0 提供，GS1 标准和参考项目各自权利/许可不变。
 
 ## 六条可复现的代表性输入/输出
 
@@ -43,4 +65,4 @@ moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 # urn:epc:tag:sgtin-96:3.0614141.812345.6789
 ```
 
-Caveat：表中 6 条官方参考差分样本不单独证明“完整规范符合性”；完整性目标由上面的显式范围和回归测试矩阵定义，当前证据边界必须与目标区分。
+表中六个代表性向量用于快速复现；结合上面的独立向量、错误路径和差异分析作为范围内证据，不单独证明完整标准符合性或官方认证。

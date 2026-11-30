@@ -9,8 +9,8 @@ MoonEPC 是一个纯 MoonBit 的 GS1 EPC 标识与 RFID tag-memory 编解码库�
 
 ## 环境与安装
 
-- MoonBit CLI：使用支持 `moon.mod` 模块的近期稳定版。
-- 已验证目标：WebAssembly 与 JavaScript；Native 测试需要本机 C 编译器。
+- MoonBit 编译器固定为 `1.0.0-rc1+3c0520448`（CLI `0.1.20261126`），与 CI 一致。
+- 已验证目标：`wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。
 - 包坐标：[`Shai1213/moonepc@0.1.1`](https://mooncakes.io/docs/Shai1213/moonepc)。
 - 通用入口：`parse_epc96_tag_uri` 按 tag URI 前缀识别编码；`parse_epc96_identity_uri` 解析身份 URI 并要求调用方提供 tag filter；`decode_epc96` 按 EPC header 识别 hex 输入。
 
@@ -98,23 +98,26 @@ pure-identity URI 不含物理标签 filter。`parse_epc96_identity_uri` 与各 
 ```sh
 moon info
 moon fmt
+python3 scripts/generate_tds_vectors.py --check
+moon build --target all --deny-warn
 moon check --target all --deny-warn
 moon test --target wasm --deny-warn
+moon test --target wasm-gc --deny-warn
 moon test --target js --deny-warn
 moon test --target native --deny-warn
 moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 ```
 
-GitHub Actions 在 push、pull request 和手动触发时运行全目标检查、WASM/JS/Native 测试，以及 WASM/Native CLI smoke tests。Native 本地测试与运行需安装 C 编译器。
+GitHub Actions 固定上述工具链，在 push、pull request 和手动触发时检查格式、接口和独立向量完整性，严格构建/检查全目标，运行四目标测试及 CLI 正反向/参数错误回归。本地 native 验证平台为 Linux/GCC；不能据此宣称 Windows native 已通过。
 
 ## 验证与限制
 
-测试包含已知编码向量、六种 scheme 的分区边界 round-trip、六种 scheme 各自覆盖全部 8 个 filter 值的 48 组 URI 编解码往返、scheme 自动分派、identity/tag URI 转换、SSCC 分区往返，以及非法 filter、分区、hex 长度、字符和未知 header 的拒绝路径；当前 33 个测试用例在 WASM 与 JS 目标通过。测试覆盖不等同于 GS1 全套兼容性认证；目前没有宣称完成官方测试套件或所有 EPC scheme 的互操作验证。
+当前 50 个测试用例在 `wasm`、`wasm-gc`、`js`、Linux `native` 各通过 50/50。独立 Python 大整数 oracle 不调用 MoonEPC：按规范字段表生成 1008 条固定正向向量（6 schemes × 7 partitions × 8 filters × 零值/上界/非对称值），同时验证 typed/generic URI、hex、bytes、bits 和 identity+filter；另含 83 条非法二进制和 448 条非法数字/filter URI。回归还覆盖 SSCC 全部 24 个保留位、250 个不支持 header、缓冲区原子失败及 offset/stride 边界。这些是合成固定样本，不是官方测试集，也非输入空间穷举。
 
 当前不支持 SGTIN-198、GRAI-170、字母数字型 GIAI、CPI、GID 等其他 scheme，以及 EPC URI 通用解析。遇到未知 header、错误长度、非法字符或字段越界时返回错误，而不是猜测或修复输入。
 
 ## 标准、来源与许可
 
-规范基线固定为 GS1 EPC Tag Data Standard (TDS) Release 2.3.0，TDT 2.2.0 作为机器可读参考；项目只针对 SGTIN-96、SSCC-96、SGLN-96、GRAI-96、数字型 GIAI-96、GDTI-96 定义范围内的符合性目标，不声称支持完整 TDS/TDT 或已取得 GS1 认证。TDS 2.3.0 新增的 “++” schemes 不在当前范围。当前官方差分为六种 scheme 各一条（6/6）；明确目标、测试覆盖和六个代表性 I/O 见 [TDS 2.3.0 conformance scope](docs/gs1-tds-2.3-conformance.md)。本项目为独立 MoonBit 实现，不复制上游实现代码或生成数据。官方标准：[TDS 2.3.0](https://ref.gs1.org/standards/tds/2.3.0/)；[TDT 2.2.0](https://ref.gs1.org/standards/tdt/2.2.0/)。
+规范基线固定为 GS1 EPC Tag Data Standard (TDS) Release 2.3.0，TDT 2.2.0 作为机器可读参考；项目只针对 SGTIN-96、SSCC-96、SGLN-96、GRAI-96、数字型 GIAI-96、GDTI-96 定义范围内的符合性目标，不声称支持完整 TDS/TDT 或已取得 GS1 认证。TDS 2.3.0 新增的 “++” schemes 不在当前范围。固定 GS1 TDT 参考实现与 1008 条合成样本比较：编码 960/1008、解码 888/1008 原样一致；其余差异分别涉及 partition 0 空字段及大整数精度，未伪装为全部一致。明确目标、差异依据、测试覆盖和六个代表性 I/O 见 [TDS 2.3.0 conformance scope](docs/gs1-tds-2.3-conformance.md)。本项目为独立 MoonBit 实现，不复制上游实现代码或生成数据。官方标准：[TDS 2.3.0](https://ref.gs1.org/standards/tds/2.3.0/)；[TDT 2.2.0](https://ref.gs1.org/standards/tdt/2.2.0/)。
 
 代码按 Apache-2.0 许可发布，详见 [LICENSE](LICENSE)。本项目使用 AI 辅助编写与审阅代码、测试及文档；协议行为仍须以标准来源和可复现测试验证。

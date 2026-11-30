@@ -60,3 +60,21 @@ Official artefact SHA-256: `FC8CDF44267C3454A5D259796B15B36483944E0B43498AE53FB3
 ## 决策与限制
 
 在记录的 MoonCakes 检索结果和源码证据范围内，未发现成熟 MoonBit 项目直接实现本项目限定的六种 GS1 EPC-96 URI/tag-memory 转换。条码与 GS1 AI 工具不是完全无关，应在 README 和申报材料中持续说明边界。最终反向搜索覆盖了 `epc96`、`epc tag uri`、`pure identity`、`SGTIN`、`RFID tag` 和 GitHub `EPC language:MoonBit` 仓库查询；结果受公开索引范围限制，不构成绝对唯一性证明。
+
+
+## 发布前复核（2026-11-30）
+
+本次复核保留上面的历史记录，不把公开索引未检出当作唯一性证明。重新运行 `moon search epc/rfid/gs1/sgtin/tag --limit 30`，查看精确版本的公开元数据、MoonCakes 文档页、GitHub 文件树和下列源码/接口。检索到 EPC 本项目自身，RFID 还出现铁路 ATP 项目；GS1 相邻项目如下。
+
+| 相邻模块与核对版本 | 实际查看的能力/入口 | 与本项目的关系 |
+| --- | --- | --- |
+| `Qlcdsba/moonbit-barcoder@0.2.1`（Apache-2.0） | README、根 `.mbti`、GS1Message accessor、GS1 AI/HRI 边界测试；Code128/GS1-128 编码接口 | 解析 AI 业务字段和条码符号，不是 EPC tag-memory partition/96-bit 编码 |
+| `fan-ere/moonbarcode@0.2.0`（Apache-2.0） | README、根接口、编码实现/测试 | 条码符号生成与校验，输出条码图形/模块而非 EPC URI↔96-bit |
+| `fan-ere/moon-pdf417-core@0.2.1`（MIT） | README、根接口、压缩/编码实现与测试 | PDF417 符号处理，协议与输出不同 |
+| `gywcs101/MoonDataMatrix@0.2.2`（MIT） | README、根接口、编码实现与测试 | DataMatrix 码字及符号，与 EPC 二进制 tag-memory 不同 |
+| `sssssurf/checkdigit@0.4.0`（Apache-2.0） | README、根 `.mbti`、`gs1.mbt`、测试 | GTIN/EAN/UPC 校验位等；可与本库上层集成，但不实现 EPC 位布局 |
+| `zklmbq02140831/moonbit-cbtc-atp@0.1.1`（Apache-2.0） | balise 接口、`rfid_reader.mbt`、telegram 单元测试 | 铁路应答器/移动授权与 RSSI 门限；不是 GS1 EPC 标识转换 |
+
+六项元数据和文档页本轮均可公开读取；文件树响应没有截断。当前 GitHub 仓库查询（每项上限 100、`incomplete_results=false`）中，`EPC language:MoonBit`、`RFID language:MoonBit`、`"tag-memory" language:MoonBit` 各仅返回本项目；`GS1 language:MoonBit` 返回本项目和 barcoder；`"SGTIN" language:MoonBit` 返回 0。仓库搜索只覆盖可索引的仓库元信息，不等价于全站源码搜索。
+
+同时复核本机项目登记中 EPC/RFID/GS1/条码相关的完整候选记录：条码/AI、金融标识、MRZ 与铁路通信在实际输入、协议布局或下游任务上不同。基于这些有限资料，当前未检出另一项直接覆盖本库六种 EPC-96 URI/tag-memory 转换的成熟 MoonBit 实现；不能排除私有、未索引、刚发布或其它命名的项目。未核实这些相邻模块的运行正确性、维护承诺或下游采用率，不以查重推导市场需求。
