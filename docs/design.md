@@ -16,4 +16,8 @@ The byte API uses exactly 12 bytes per tag. `decode_epc96_bytes_at` and `encode_
 
 ## Verification boundary
 
-Tests cover all six supported headers, partition boundaries, malformed decimal fields, invalid binary partition values, URI identity/filter behavior, byte order, offsets and partial records. Six known vectors were compared with the GS1 TDT translator. This is finite differential evidence, not certification against the complete GS1 test corpus.
+Tests cover all six supported headers, partition boundaries, malformed decimal fields, invalid binary partition values, URI identity/filter behavior, byte order, offsets and partial records. An independent Python bigint oracle supplies 1008 synthetic valid vectors and invalid-input cases; a pinned GS1 TDT implementation has separately classified differences. See [conformance evidence](gs1-tds-2.3-conformance.md). This is finite evidence, not certification against the complete GS1 test corpus.
+
+## Resource contract
+
+Single hex/bit/byte decoders reject lengths other than 24 characters, 96 characters, or 12 bytes before field processing. URI parsing is linear in the supplied string length. Batch helpers allocate one result per requested item; record decoding deliberately returns `count` entries, including errors for absent/truncated rows, rather than silently truncating the result. `encode_epc96_records` rejects Int32 multiplication overflow, but its output allocation still scales as `values.length() * stride`. These are in-memory library APIs, not quota-enforcing network endpoints: callers handling untrusted requests must bound URI length, item/count and total output byte size before calling. No claim of an application-wide memory limit is made. The library has no filesystem, network, external process or shared mutable cache in its core.
