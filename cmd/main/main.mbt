@@ -67,7 +67,7 @@ fn fail(message : String) -> Unit {
 
 ///|
 fn main {
-  let args = @env.args()
+  let args = cli_args()
   if args.length() == 2 && (args[1] == "--help" || args[1] == "-h") {
     usage()
     return
