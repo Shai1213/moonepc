@@ -26,6 +26,7 @@ jobs:
           moon fmt --check
           moon info
           git -c core.fileMode=false diff --exit-code -- '*.mbti'
+          python3 scripts/generate_tds_vectors.py --check
       - name: Build all targets
         run: moon build --target all --deny-warn
       - name: Check all targets
