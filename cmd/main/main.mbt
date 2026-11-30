@@ -25,7 +25,7 @@ fn usage() -> Unit {
 }
 
 ///|
-fn parse_filter(text : String) -> Int? {
+fn parse_filter(text : String) -> Int32? {
   match text {
     "0" => Some(0)
     "1" => Some(1)

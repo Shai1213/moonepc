@@ -11,6 +11,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      MOONBIT_INSTALL_VERSION: "1.0.0-rc1+3c0520448"
     steps:
       - uses: actions/checkout@v5
       - name: Install MoonBit
@@ -19,11 +21,19 @@ jobs:
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - name: Show toolchain
         run: moon version --all
+      - name: Check format, public interface and independent fixture data
+        run: |
+          moon fmt --check
+          moon info
+          git -c core.fileMode=false diff --exit-code -- '*.mbti'
+      - name: Build all targets
+        run: moon build --target all --deny-warn
       - name: Check all targets
         run: moon check --target all --deny-warn
       - name: Test supported runtimes
         run: |
           moon test --target wasm --deny-warn
+          moon test --target wasm-gc --deny-warn
           moon test --target js --deny-warn
           moon test --target native --deny-warn
           test "$(moon run --target native cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"

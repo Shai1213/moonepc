@@ -1,7 +1,7 @@
 ///|
 /// EPC identifier accepted by the SGTIN-96 codec.
 pub struct Sgtin {
-  filter : Int
+  filter : Int32
   company_prefix : String
   item_reference : String
   serial : String
@@ -10,7 +10,7 @@ pub struct Sgtin {
 ///|
 /// Serial Shipping Container Code represented as a tag URI.
 pub struct Sscc {
-  filter : Int
+  filter : Int32
   company_prefix : String
   serial_reference : String
 }
@@ -18,7 +18,7 @@ pub struct Sscc {
 ///|
 /// Global Location Number represented as an SGLN-96 tag URI.
 pub struct Sgln {
-  filter : Int
+  filter : Int32
   company_prefix : String
   location_reference : String
   extension : String
@@ -27,7 +27,7 @@ pub struct Sgln {
 ///|
 /// Global Returnable Asset Identifier represented as a GRAI-96 tag URI.
 pub struct Grai {
-  filter : Int
+  filter : Int32
   company_prefix : String
   asset_type : String
   serial : String
@@ -36,7 +36,7 @@ pub struct Grai {
 ///|
 /// Global Individual Asset Identifier represented as a GIAI-96 tag URI.
 pub struct Giai {
-  filter : Int
+  filter : Int32
   company_prefix : String
   asset_reference : String
 }
@@ -44,7 +44,7 @@ pub struct Giai {
 ///|
 /// Global Document Type Identifier represented as a GDTI-96 tag URI.
 pub struct Gdti {
-  filter : Int
+  filter : Int32
   company_prefix : String
   document_type : String
   serial : String
@@ -55,10 +55,10 @@ pub struct Gdti {
 pub enum EpcError {
   InvalidPrefix
   InvalidField(String)
-  InvalidFilter(Int)
-  InvalidPartition(Int)
-  InvalidBitLength(Int)
-  InvalidByteOffset(Int)
+  InvalidFilter(Int32)
+  InvalidPartition(Int32)
+  InvalidBitLength(Int32)
+  InvalidByteOffset(Int32)
   InvalidHex
   InvalidBinary
   UnsupportedScheme(String)
@@ -79,18 +79,18 @@ pub enum Epc96 {
 /// Stable diagnostic metadata extracted from a validated EPC-96 value.
 pub struct Epc96Info {
   scheme : String
-  header : Int
-  filter : Int
-  partition : Int
-  company_prefix_digits : Int
-  bit_length : Int
+  header : Int32
+  filter : Int32
+  partition : Int32
+  company_prefix_digits : Int32
+  bit_length : Int32
 }
 
 ///|
 /// A pure identity URI paired with the tag filter needed to encode EPC memory.
 pub struct Epc96Identity {
   uri : String
-  filter : Int
+  filter : Int32
 }
 
 ///|
@@ -121,7 +121,7 @@ pub fn parse_epc96_tag_uri(uri : String) -> Result[Epc96, EpcError] {
 /// Parse one pure-identity URI using a caller-selected tag filter.
 pub fn parse_epc96_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Epc96, EpcError] {
   if uri.has_prefix("urn:epc:id:sgtin:") {
     return parse_sgtin_identity_uri(uri, filter).map(fn(value) {
@@ -196,7 +196,7 @@ pub fn Epc96::encode_bit_string(self : Epc96) -> Result[String, EpcError] {
 }
 
 ///|
-fn binary_bit(bits : String, index : Int) -> Int? {
+fn binary_bit(bits : String, index : Int32) -> Int32? {
   match bits[index].to_char() {
     Some('0') => Some(0)
     Some('1') => Some(1)
@@ -205,7 +205,7 @@ fn binary_bit(bits : String, index : Int) -> Int? {
 }
 
 ///|
-fn binary_byte(bits : String, offset : Int) -> Int? {
+fn binary_byte(bits : String, offset : Int32) -> Int32? {
   let mut value = 0
   for index in 0..<8 {
     let bit = match binary_bit(bits, offset + index) {
@@ -268,7 +268,7 @@ pub fn Epc96::to_identity(self : Epc96) -> Epc96Identity {
 
 ///|
 /// Read the filter paired with this pure-identity URI.
-pub fn Epc96Identity::filter(self : Epc96Identity) -> Int {
+pub fn Epc96Identity::filter(self : Epc96Identity) -> Int32 {
   self.filter
 }
 
@@ -334,7 +334,7 @@ pub fn parse_epc96_tag_uri_batch(
 /// Parse identity URIs with a matching per-row filter; lengths must agree.
 pub fn parse_epc96_identity_uri_batch(
   uris : Array[String],
-  filters : Array[Int],
+  filters : Array[Int32],
 ) -> Result[Array[Result[Epc96, EpcError]], EpcError] {
   if uris.length() != filters.length() {
     return Err(InvalidField("identity_filter_count"))
@@ -351,10 +351,10 @@ pub fn parse_epc96_identity_uri_batch(
 /// Each record is validated independently, so one invalid header does not hide later rows.
 pub fn decode_epc96_records(
   buffer : Array[Byte],
-  start : Int,
-  count : Int,
-  stride : Int,
-  record_offset : Int,
+  start : Int32,
+  count : Int32,
+  stride : Int32,
+  record_offset : Int32,
 ) -> Result[Array[Result[Epc96, EpcError]], EpcError] {
   if start < 0 || start > buffer.length() {
     return Err(InvalidByteOffset(start))
@@ -390,8 +390,8 @@ pub fn decode_epc96_records(
 /// Encode values into a fixed-stride reader buffer, filling non-EPC bytes uniformly.
 pub fn encode_epc96_records(
   values : Array[Epc96],
-  stride : Int,
-  record_offset : Int,
+  stride : Int32,
+  record_offset : Int32,
   fill : Byte,
 ) -> Result[Array[Byte], EpcError] {
   if stride < 12 || record_offset < 0 || record_offset > stride - 12 {
@@ -449,7 +449,7 @@ pub fn decode_epc96_bytes(bytes : Array[Byte]) -> Result[Epc96, EpcError] {
 /// Decode 12 bytes at an offset in a larger reader or transport buffer.
 pub fn decode_epc96_bytes_at(
   buffer : Array[Byte],
-  offset : Int,
+  offset : Int32,
 ) -> Result[Epc96, EpcError] {
   if offset < 0 || offset > buffer.length() || buffer.length() - offset < 12 {
     return Err(InvalidByteOffset(offset))
@@ -463,7 +463,7 @@ pub fn decode_epc96_bytes_at(
 pub fn encode_epc96_bytes_into(
   value : Epc96,
   buffer : Array[Byte],
-  offset : Int,
+  offset : Int32,
 ) -> Result[Unit, EpcError] {
   if offset < 0 || offset > buffer.length() || buffer.length() - offset < 12 {
     return Err(InvalidByteOffset(offset))
@@ -480,10 +480,10 @@ pub fn encode_epc96_bytes_into(
 
 ///|
 priv struct Partition {
-  company_digits : Int
-  company_bits : Int
-  item_digits : Int
-  item_bits : Int
+  company_digits : Int32
+  company_bits : Int32
+  item_digits : Int32
+  item_bits : Int32
 }
 
 ///|
@@ -526,7 +526,7 @@ fn number_or_zero(text : String) -> Int64? {
 }
 
 ///|
-fn partition_for_digits(digits : Int) -> Int? {
+fn partition_for_digits(digits : Int32) -> Int32? {
   for i in 0..<partitions.length() {
     if partitions[i].company_digits == digits {
       return Some(i)
@@ -536,7 +536,7 @@ fn partition_for_digits(digits : Int) -> Int? {
 }
 
 ///|
-fn padded(text : String, width : Int) -> String {
+fn padded(text : String, width : Int32) -> String {
   let mut result = text
   while result.length() < width {
     result = "0" + result
@@ -545,7 +545,7 @@ fn padded(text : String, width : Int) -> String {
 }
 
 ///|
-fn power10(exponent : Int) -> Int64 {
+fn power10(exponent : Int32) -> Int64 {
   let mut value : Int64 = 1L
   for _ in 0..<exponent {
     value = value * 10L
@@ -697,7 +697,7 @@ pub fn Sscc::to_identity_uri(self : Sscc) -> String {
 /// Parse an SSCC pure-identity URI and supply the omitted tag filter explicitly.
 pub fn parse_sscc_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Sscc, EpcError] {
   if filter < 0 || filter > 7 {
     return Err(InvalidFilter(filter))
@@ -728,7 +728,7 @@ pub fn parse_sscc_identity_uri(
 /// Parse an SGLN pure-identity URI and supply its omitted tag filter.
 pub fn parse_sgln_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Sgln, EpcError] {
   if filter < 0 || filter > 7 {
     return Err(InvalidFilter(filter))
@@ -970,7 +970,7 @@ pub fn parse_grai_tag_uri(uri : String) -> Result[Grai, EpcError] {
 /// Parse a GRAI pure-identity URI and supply its omitted tag filter.
 pub fn parse_grai_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Grai, EpcError] {
   if filter < 0 || filter > 7 {
     return Err(InvalidFilter(filter))
@@ -1145,7 +1145,7 @@ pub fn parse_giai_tag_uri(uri : String) -> Result[Giai, EpcError] {
 /// Parse a GIAI pure-identity URI and supply its omitted tag filter.
 pub fn parse_giai_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Giai, EpcError] {
   if filter < 0 || filter > 7 {
     return Err(InvalidFilter(filter))
@@ -1309,7 +1309,7 @@ pub fn parse_gdti_tag_uri(uri : String) -> Result[Gdti, EpcError] {
 /// Parse a GDTI pure-identity URI and supply its omitted tag filter.
 pub fn parse_gdti_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Gdti, EpcError] {
   if filter < 0 || filter > 7 {
     return Err(InvalidFilter(filter))
@@ -1509,7 +1509,7 @@ pub fn decode_sscc96(hex : String) -> Result[Sscc, EpcError] {
 /// Parse an SGTIN pure-identity URI with an explicit physical-tag filter.
 pub fn parse_sgtin_identity_uri(
   uri : String,
-  filter : Int,
+  filter : Int32,
 ) -> Result[Sgtin, EpcError] {
   if filter < 0 || filter > 7 {
     return Err(InvalidFilter(filter))
@@ -1537,9 +1537,9 @@ pub fn parse_sgtin_identity_uri(
 
 ///|
 fn write_bits(
-  words : Array[Int],
-  offset : Int,
-  width : Int,
+  words : Array[Int32],
+  offset : Int32,
+  width : Int32,
   value : Int64,
 ) -> Unit {
   for n in 0..<width {
@@ -1553,7 +1553,7 @@ fn write_bits(
 }
 
 ///|
-fn read_bits(words : Array[Int], offset : Int, width : Int) -> Int64 {
+fn read_bits(words : Array[Int32], offset : Int32, width : Int32) -> Int64 {
   let mut value : Int64 = 0L
   for n in 0..<width {
     let target = offset + n
@@ -1564,7 +1564,7 @@ fn read_bits(words : Array[Int], offset : Int, width : Int) -> Int64 {
 }
 
 ///|
-fn hex_digit(c : Char) -> Int? {
+fn hex_digit(c : Char) -> Int32? {
   let n = c.to_int()
   if n >= 48 && n <= 57 {
     Some(n - 48)
@@ -1578,7 +1578,7 @@ fn hex_digit(c : Char) -> Int? {
 }
 
 ///|
-fn parse_hex_words(hex : String) -> Result[Array[Int], EpcError] {
+fn parse_hex_words(hex : String) -> Result[Array[Int32], EpcError] {
   if hex.length() != 24 {
     return Err(InvalidBitLength(hex.length() * 4))
   }
@@ -1599,7 +1599,7 @@ fn parse_hex_words(hex : String) -> Result[Array[Int], EpcError] {
 }
 
 ///|
-fn hex_words(words : Array[Int]) -> String {
+fn hex_words(words : Array[Int32]) -> String {
   words
   .map(fn(word) { padded(word.reinterpret_as_uint().to_string(radix=16), 8) })
   .fold(init="", fn(a, b) { a + b })

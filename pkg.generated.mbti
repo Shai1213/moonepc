@@ -10,9 +10,9 @@ pub fn decode_epc96_bit_string(String) -> Result[Epc96, EpcError]
 
 pub fn decode_epc96_bytes(Array[Byte]) -> Result[Epc96, EpcError]
 
-pub fn decode_epc96_bytes_at(Array[Byte], Int) -> Result[Epc96, EpcError]
+pub fn decode_epc96_bytes_at(Array[Byte], Int32) -> Result[Epc96, EpcError]
 
-pub fn decode_epc96_records(Array[Byte], Int, Int, Int, Int) -> Result[Array[Result[Epc96, EpcError]], EpcError]
+pub fn decode_epc96_records(Array[Byte], Int32, Int32, Int32, Int32) -> Result[Array[Result[Epc96, EpcError]], EpcError]
 
 pub fn decode_gdti96(String) -> Result[Gdti, EpcError]
 
@@ -28,39 +28,39 @@ pub fn decode_sscc96(String) -> Result[Sscc, EpcError]
 
 pub fn encode_epc96_batch(Array[Epc96]) -> Array[Result[String, EpcError]]
 
-pub fn encode_epc96_bytes_into(Epc96, Array[Byte], Int) -> Result[Unit, EpcError]
+pub fn encode_epc96_bytes_into(Epc96, Array[Byte], Int32) -> Result[Unit, EpcError]
 
-pub fn encode_epc96_records(Array[Epc96], Int, Int, Byte) -> Result[Array[Byte], EpcError]
+pub fn encode_epc96_records(Array[Epc96], Int32, Int32, Byte) -> Result[Array[Byte], EpcError]
 
-pub fn parse_epc96_identity_uri(String, Int) -> Result[Epc96, EpcError]
+pub fn parse_epc96_identity_uri(String, Int32) -> Result[Epc96, EpcError]
 
-pub fn parse_epc96_identity_uri_batch(Array[String], Array[Int]) -> Result[Array[Result[Epc96, EpcError]], EpcError]
+pub fn parse_epc96_identity_uri_batch(Array[String], Array[Int32]) -> Result[Array[Result[Epc96, EpcError]], EpcError]
 
 pub fn parse_epc96_tag_uri(String) -> Result[Epc96, EpcError]
 
 pub fn parse_epc96_tag_uri_batch(Array[String]) -> Array[Result[Epc96, EpcError]]
 
-pub fn parse_gdti_identity_uri(String, Int) -> Result[Gdti, EpcError]
+pub fn parse_gdti_identity_uri(String, Int32) -> Result[Gdti, EpcError]
 
 pub fn parse_gdti_tag_uri(String) -> Result[Gdti, EpcError]
 
-pub fn parse_giai_identity_uri(String, Int) -> Result[Giai, EpcError]
+pub fn parse_giai_identity_uri(String, Int32) -> Result[Giai, EpcError]
 
 pub fn parse_giai_tag_uri(String) -> Result[Giai, EpcError]
 
-pub fn parse_grai_identity_uri(String, Int) -> Result[Grai, EpcError]
+pub fn parse_grai_identity_uri(String, Int32) -> Result[Grai, EpcError]
 
 pub fn parse_grai_tag_uri(String) -> Result[Grai, EpcError]
 
-pub fn parse_sgln_identity_uri(String, Int) -> Result[Sgln, EpcError]
+pub fn parse_sgln_identity_uri(String, Int32) -> Result[Sgln, EpcError]
 
 pub fn parse_sgln_tag_uri(String) -> Result[Sgln, EpcError]
 
-pub fn parse_sgtin_identity_uri(String, Int) -> Result[Sgtin, EpcError]
+pub fn parse_sgtin_identity_uri(String, Int32) -> Result[Sgtin, EpcError]
 
 pub fn parse_sgtin_tag_uri(String) -> Result[Sgtin, EpcError]
 
-pub fn parse_sscc_identity_uri(String, Int) -> Result[Sscc, EpcError]
+pub fn parse_sscc_identity_uri(String, Int32) -> Result[Sscc, EpcError]
 
 pub fn parse_sscc_tag_uri(String) -> Result[Sscc, EpcError]
 
@@ -85,35 +85,35 @@ pub fn Epc96::to_tag_uri(Self) -> String
 
 pub struct Epc96Identity {
   uri : String
-  filter : Int
+  filter : Int32
 }
-pub fn Epc96Identity::filter(Self) -> Int
+pub fn Epc96Identity::filter(Self) -> Int32
 pub fn Epc96Identity::to_epc96(Self) -> Result[Epc96, EpcError]
 pub fn Epc96Identity::uri(Self) -> String
 
 pub struct Epc96Info {
   scheme : String
-  header : Int
-  filter : Int
-  partition : Int
-  company_prefix_digits : Int
-  bit_length : Int
+  header : Int32
+  filter : Int32
+  partition : Int32
+  company_prefix_digits : Int32
+  bit_length : Int32
 }
 
 pub enum EpcError {
   InvalidPrefix
   InvalidField(String)
-  InvalidFilter(Int)
-  InvalidPartition(Int)
-  InvalidBitLength(Int)
-  InvalidByteOffset(Int)
+  InvalidFilter(Int32)
+  InvalidPartition(Int32)
+  InvalidBitLength(Int32)
+  InvalidByteOffset(Int32)
   InvalidHex
   InvalidBinary
   UnsupportedScheme(String)
 }
 
 pub struct Gdti {
-  filter : Int
+  filter : Int32
   company_prefix : String
   document_type : String
   serial : String
@@ -123,7 +123,7 @@ pub fn Gdti::to_identity_uri(Self) -> String
 pub fn Gdti::to_tag_uri(Self) -> String
 
 pub struct Giai {
-  filter : Int
+  filter : Int32
   company_prefix : String
   asset_reference : String
 }
@@ -132,7 +132,7 @@ pub fn Giai::to_identity_uri(Self) -> String
 pub fn Giai::to_tag_uri(Self) -> String
 
 pub struct Grai {
-  filter : Int
+  filter : Int32
   company_prefix : String
   asset_type : String
   serial : String
@@ -142,7 +142,7 @@ pub fn Grai::to_identity_uri(Self) -> String
 pub fn Grai::to_tag_uri(Self) -> String
 
 pub struct Sgln {
-  filter : Int
+  filter : Int32
   company_prefix : String
   location_reference : String
   extension : String
@@ -152,7 +152,7 @@ pub fn Sgln::to_identity_uri(Self) -> String
 pub fn Sgln::to_tag_uri(Self) -> String
 
 pub struct Sgtin {
-  filter : Int
+  filter : Int32
   company_prefix : String
   item_reference : String
   serial : String
@@ -162,7 +162,7 @@ pub fn Sgtin::to_identity_uri(Self) -> String
 pub fn Sgtin::to_tag_uri(Self) -> String
 
 pub struct Sscc {
-  filter : Int
+  filter : Int32
   company_prefix : String
   serial_reference : String
 }
