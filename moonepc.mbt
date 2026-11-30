@@ -1479,6 +1479,11 @@ pub fn decode_sscc96(hex : String) -> Result[Sscc, EpcError] {
   if read_bits(words, 0, 8) != 49L {
     return Err(UnsupportedScheme("header"))
   }
+  // TDS 2.3.0 Table 14-8 fixes the final 24 bits to zero;
+  // section 14.4 step 5 rejects a mismatched literal coding segment.
+  if read_bits(words, 72, 24) != 0L {
+    return Err(InvalidField("reserved"))
+  }
   let filter = read_bits(words, 8, 3).to_int()
   let index = read_bits(words, 11, 3).to_int()
   if index > 6 {

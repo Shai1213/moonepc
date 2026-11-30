@@ -113,3 +113,13 @@ jobs:
           if output="$(moon run --target wasm cmd/main -- 2>&1)"; then exit 1; fi
           printf '%s\n' "$output" | grep -Fx 'Usage:'
           printf '%s\n' "$output" | grep -F 'error: expected a command and input'
+
+      - name: Reject SSCC nonzero reserved bits
+        run: |
+          for target in wasm native; do
+            if output="$(moon run --target "$target" cmd/main -- sscc-decode 310072fa6468503039000001 2>&1)"; then
+              echo "nonzero SSCC reserved bits unexpectedly accepted" >&2
+              exit 1
+            fi
+            printf '%s\n' "$output" | grep -Fx 'error: invalid field: reserved'
+          done
