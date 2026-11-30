@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Reject all nonzero SSCC-96 reserved bits through every binary decoding entry.
+- Normalize Node.js CLI arguments and verify argument/error contracts on wasm, wasm-gc, JS and Linux native.
+- Pin MoonBit 1.0.0-rc1+3c0520448; strictly format, build, check and test all four runtimes.
+- Add 1008 independent normative synthetic vectors, 83 invalid binary vectors and 448 invalid numeric/filter URIs; 50 tests per runtime.
+- Verify buffer failure atomicity and document caller-owned resource limits.
+- Publish a hash-pinned, reproducible GS1 TDT comparison runner with classified differences (960/1008 encode, 888/1008 decode); no certification claim.
+
 ## 0.1.1
 
 - Add a regression matrix for all eight 3-bit filter values across six EPC-96 schemes (48 scheme/filter roundtrips).

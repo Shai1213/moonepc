@@ -11,14 +11,14 @@ MoonEPC 是一个纯 MoonBit 的 GS1 EPC 标识与 RFID tag-memory 编解码库�
 
 - MoonBit 编译器固定为 `1.0.0-rc1+3c0520448`（CLI `0.1.20261126`），与 CI 一致。
 - 已验证目标：`wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。
-- 包坐标：[`Shai1213/moonepc@0.1.1`](https://mooncakes.io/docs/Shai1213/moonepc)。
+- 包坐标：[`Shai1213/moonepc@0.1.2`](https://mooncakes.io/docs/Shai1213/moonepc@0.1.2/)。
 - 通用入口：`parse_epc96_tag_uri` 按 tag URI 前缀识别编码；`parse_epc96_identity_uri` 解析身份 URI 并要求调用方提供 tag filter；`decode_epc96` 按 EPC header 识别 hex 输入。
 
 在消费者项目的 `moon.mod` 中加入精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.1",
+  "Shai1213/moonepc@0.1.2",
 }
 ```
 

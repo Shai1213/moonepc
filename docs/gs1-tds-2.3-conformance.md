@@ -36,7 +36,7 @@ python3 scripts/compare_gs1_reference.py
 脚本下载固定 revision 的 JS 与 JSON ZIP，核对内置 SHA-256 后执行原样转换器；只在临时目录加载上游资料，不改写上游算法、不将其复制进本项目发行包。可用 `--source-dir` 指定包含 `tdt-TDTtranslator.js` 和 `tdt-TDT_JSON_artefacts.zip` 的离线目录，仍执行相同摘要检查；`--output` 可保存完整结果。比较的预期来自独立规范 oracle，实际库对这些预期的核验由四目标 MoonBit 测试完成。成功退出表示计数与已分类差异可复现，不表示参考实现全部比较通过。
 
 
-参考为 [gs1/TDT](https://github.com/gs1/TDT/tree/a655cc35bff6bad4f60b41c4d40d324e4caaef77) 的 `a655cc35bff6bad4f60b41c4d40d324e4caaef77`，上游 README 标注 TDS 2.2 / TDT 2.2，而本项目规范基线为 TDS 2.3.0。比较执行未修改的 `TDTtranslator.js` 与同 revision 的 JSON ZIP，显式提供 GCP 长度及 filter，不启用真实 GCP 分配查询。上述 1008 条输入为独立合成数据，不是官方发布的测试语料，也不证明任何前缀真实获分配。原样比较结果：编码 **960/1008**、解码 **888/1008** 一致，不能记作 1008/1008。
+参考为 [gs1/TDT](https://github.com/gs1/TDT/tree/a655cc35bff6bad4f60b41c4d40d324e4caaef77) 的 `a655cc35bff6bad4f60b41c4d40d324e4caaef77`，上游代码按 Apache-2.0 许可，上游 README 标注 TDS 2.2 / TDT 2.2，而本项目规范基线为 TDS 2.3.0。比较执行未修改的 `TDTtranslator.js` 与同 revision 的 JSON ZIP，显式提供 GCP 长度及 filter，不启用真实 GCP 分配查询。上述 1008 条输入为独立合成数据，不是官方发布的测试语料，也不证明任何前缀真实获分配。原样比较结果：编码 **960/1008**、解码 **888/1008** 一致，不能记作 1008/1008。
 
 - **72 条解码差异**：SGLN/GRAI/GDTI 的 partition 0，参考输出把零位数字字段写成 `0`；MoonEPC 保持空字段。TDS 2.3.0 §14.4.3 明确 K=0 时该字段为空，产生相邻的两个点。例如 SGLN 的 `...123456789012..1`，不是 `...123456789012.0.1`。
 - **48 条 GIAI 编码差异及同样 48 条解码差异**：partition 4/5/6 的最大值与非对称值超过 `2^53-1`。固定参考 JS 在一般翻译路径对字段调用 `parseInt`（解码行 2132，编码行 2422），发生 Number 精度损失；MoonEPC 与独立 Python 大整数布局一致。例：`urn:epc:tag:giai-96:0.99999999.36028797018963967` 应为 `3412faf07fffffffffffffff`，固定参考编码却为 `3412FAF07FC00000000000000`，解码末段为 `36028797018963970`。TDS §14.4.4 与 GIAI-96 partition 表允许该位宽范围，不能为匹配参考错误而截断。
