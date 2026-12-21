@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- Fix the reproducible GS1 comparison download path under `demo/` without changing the pinned revision or checksums.
+- Preserve the requested EPC field address for every truncated or missing record. Report out-of-range logical offsets without wrapping, clamping or changing the public API.
+- Distinguish unsupported URI schemes from unknown binary headers in CLI errors without echoing the URI.
+- Pin MoonBit 1.0.0-rc2+ca74ebe6d and add cross-runtime offset and CLI regression checks.
+- Document the provenance and redistribution boundaries of synthetic vectors, external reference materials and the standard library.
+
 ## 0.1.2
 
 - Reject all nonzero SSCC-96 reserved bits through every binary decoding entry.

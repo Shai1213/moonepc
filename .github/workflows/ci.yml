@@ -12,7 +12,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     env:
-      MOONBIT_INSTALL_VERSION: "1.0.0-rc1+3c0520448"
+      MOONBIT_INSTALL_VERSION: "1.0.0-rc2+ca74ebe6d"
     steps:
       - uses: actions/checkout@v5
       - name: Install MoonBit
@@ -20,7 +20,10 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - name: Show toolchain
-        run: moon version --all
+        run: |
+          moon version --all
+          moonc -v 2>&1 | grep -F "v${MOONBIT_INSTALL_VERSION} "
+          moon version 2>&1 | grep -F '0.1.20261207 '
       - name: Check format, public interface and independent fixture data
         run: |
           moon fmt --check
@@ -38,19 +41,19 @@ jobs:
           moon test --target js --deny-warn
           moon test --target native --deny-warn
           test "$(moon run --target native cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
-          test "$(moon run --target native cmd/main -- --version)" = "0.1.2"
+          test "$(moon run --target native cmd/main -- --version)" = "0.1.3"
           native_help="$(moon run --target native cmd/main -- --help)"
           printf '%s\n' "$native_help" | grep -Fx '  moonepc --help'
       - name: Run CLI smoke tests
         run: |
-          test "$(moon run --target wasm cmd/main -- --version)" = "0.1.2"
-          test "$(moon run --target wasm cmd/main -- -V)" = "0.1.2"
+          test "$(moon run --target wasm cmd/main -- --version)" = "0.1.3"
+          test "$(moon run --target wasm cmd/main -- -V)" = "0.1.3"
           help="$(moon run --target wasm cmd/main -- --help)"
           printf '%s\n' "$help" | grep -Fx '  moonepc --help'
           printf '%s\n' "$help" | grep -Fx '  moonepc --version'
           short_help="$(moon run --target wasm cmd/main -- -h)"
           printf '%s\n' "$short_help" | grep -Fx '  moonepc --help'
-          test "$(moon run --target native cmd/main -- --version)" = "0.1.2"
+          test "$(moon run --target native cmd/main -- --version)" = "0.1.3"
           test "$(moon run --target wasm cmd/main -- sgtin-encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)" = "3074257bf7194e4000001a85"
           test "$(moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
           test "$(moon run --target wasm cmd/main -- sscc-encode urn:epc:tag:sscc-96:0.123456789012.12345)" = "310072fa6468503039000000"
@@ -126,11 +129,22 @@ jobs:
       - name: Check CLI argument contract across runtimes
         run: |
           for target in wasm wasm-gc js native; do
-            test "$(moon run --target "$target" cmd/main -- --version)" = "0.1.2"
+            test "$(moon run --target "$target" cmd/main -- --version)" = "0.1.3"
             moon run --target "$target" cmd/main -- --help | grep -Fx 'Usage:'
             test "$(moon run --target "$target" cmd/main -- encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)" = "3074257bf7194e4000001a85"
             test "$(moon run --target "$target" cmd/main -- decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
             test "$(moon run --target "$target" cmd/main -- identity-encode 3 urn:epc:id:gdti:0614141.12345.6789)" = "2c74257bf460720000001a85"
             if output="$(moon run --target "$target" cmd/main -- encode urn:epc:tag:sgtin-96:3.0614141.812345.6789 extra 2>&1)"; then exit 1; fi
             test "$(printf '%s\n' "$output" | tail -n 1)" = "error: unexpected number of arguments"
+          done
+      - name: Distinguish unsupported URI schemes from unknown binary headers
+        run: |
+          for target in wasm wasm-gc js native; do
+            for args in 'encode urn:epc:tag:sgtin-198:3.0614141.812345.X' 'bits-encode unknown' 'identity-encode 3 urn:epc:id:unknown:123456.3'; do
+              read -ra argv <<< "$args"
+              if output="$(moon run --target "$target" cmd/main -- "${argv[@]}" 2>&1)"; then exit 1; fi
+              test "$output" = 'error: unsupported EPC URI scheme'
+            done
+            if output="$(moon run --target "$target" cmd/main -- decode ff0000000000000000000000 2>&1)"; then exit 1; fi
+            test "$output" = 'error: unsupported EPC header: 255'
           done

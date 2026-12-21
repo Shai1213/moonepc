@@ -78,3 +78,7 @@ Official artefact SHA-256: `FC8CDF44267C3454A5D259796B15B36483944E0B43498AE53FB3
 六项元数据和文档页本轮均可公开读取；文件树响应没有截断。当前 GitHub 仓库查询（每项上限 100、`incomplete_results=false`）中，`EPC language:MoonBit`、`RFID language:MoonBit`、`"tag-memory" language:MoonBit` 各仅返回本项目；`GS1 language:MoonBit` 返回本项目和 barcoder；`"SGTIN" language:MoonBit` 返回 0。仓库搜索只覆盖可索引的仓库元信息，不等价于全站源码搜索。
 
 同时复核本机项目登记中 EPC/RFID/GS1/条码相关的完整候选记录：条码/AI、金融标识、MRZ 与铁路通信在实际输入、协议布局或下游任务上不同。基于这些有限资料，当前未检出另一项直接覆盖本库六种 EPC-96 URI/tag-memory 转换的成熟 MoonBit 实现；不能排除私有、未索引、刚发布或其它命名的项目。未核实这些相邻模块的运行正确性、维护承诺或下游采用率，不以查重推导市场需求。
+
+## 2026-12-21 复查
+
+按 EPC、EPC96、RFID、GS1 等关键词复查 MoonCakes 和 GitHub，并核对七个相邻公开包的源码和接口。`Qlcdsba/moonbit-barcoder@0.2.1`、`fan-ere/moonbarcode@0.2.0` 涉及 GS1 标识校验或条码 AI；`fan-ere/moon-pdf417-core@0.2.1`、`gywcs101/MoonDataMatrix@0.2.2`、`ouoankang/moonbit-aztec@0.1.0` 处理二维符号；`sssssurf/checkdigit@0.4.0` 计算校验位；`zklmbq02140831/moonbit-cbtc-atp@0.1.1` 涉及轨道应答器和 RFID 读头。与标识字段或设备名相邻不等于接口相同：上述样本中未见以六种 EPC-96 的 URI、分区和网络序载荷双向转换为主的同类 API。这是有限样本复查，不是全生态唯一性结论。

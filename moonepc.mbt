@@ -366,21 +366,15 @@ pub fn decode_epc96_records(
     return Err(InvalidField("record_layout"))
   }
   let results = []
-  let mut record_start = start
-  for _ in 0..<count {
-    if record_offset > 0x7fffffff - record_start {
+  // Keep the requested address even when a preceding record is truncated.
+  // All three inputs and the row index are nonnegative Int32 values.
+  let first = start.to_int64() + record_offset.to_int64()
+  for index in 0..<count {
+    let offset = first + index.to_int64() * stride.to_int64()
+    if offset > 0x7fffffffL {
       results.push(Err(InvalidField("record_offset_overflow")))
-    } else if record_start > buffer.length() ||
-      record_offset > buffer.length() - record_start ||
-      buffer.length() - record_start - record_offset < 12 {
-      results.push(Err(InvalidByteOffset(record_start + record_offset)))
     } else {
-      results.push(decode_epc96_bytes_at(buffer, record_start + record_offset))
-    }
-    if stride > buffer.length() - record_start {
-      record_start = buffer.length()
-    } else {
-      record_start = record_start + stride
+      results.push(decode_epc96_bytes_at(buffer, offset.to_int()))
     }
   }
   Ok(results)

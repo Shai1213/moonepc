@@ -23,7 +23,7 @@ TDS 2.3.0 新增的 “++” schemes、其他 EPC schemes/编码长度、TDS 中
 
 `scripts/generate_tds_vectors.py` 是独立 Python 大整数 oracle，手工转录六种规范位布局和分区宽度，不读取、不导入、不调用 MoonEPC。固定输出为 `tds_vectors_test.mbt`：1008 条正向样本（6 × 7 partitions × 8 filters × 3 配置：零值、最大值、非对称值），同时核验 typed/generic URI、hex、bytes、bits、identity+显式 filter。GIAI 样本包含超出 JavaScript 安全整数范围的数值。另有 83 条非法二进制（含十进制容量溢出和 partition 7）及 448 条非法数字/filter URI。执行 `python3 scripts/generate_tds_vectors.py --check` 检查固定数据完整性，再运行四目标测试；重新生成后应执行 `moon fmt`。
 
-`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 50 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 50/50。固定工具链为 `1.0.0-rc1+3c0520448`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
+`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 52 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 52/52。固定工具链为 `1.0.0-rc2+ca74ebe6d`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
 
 ### 固定官方参考实现及真实差异
 
@@ -33,7 +33,7 @@ TDS 2.3.0 新增的 “++” schemes、其他 EPC schemes/编码长度、TDS 中
 python3 scripts/compare_gs1_reference.py
 ```
 
-脚本下载固定 revision 的 JS 与 JSON ZIP，核对内置 SHA-256 后执行原样转换器；只在临时目录加载上游资料，不改写上游算法、不将其复制进本项目发行包。可用 `--source-dir` 指定包含 `tdt-TDTtranslator.js` 和 `tdt-TDT_JSON_artefacts.zip` 的离线目录，仍执行相同摘要检查；`--output` 可保存完整结果。比较的预期来自独立规范 oracle，实际库对这些预期的核验由四目标 MoonBit 测试完成。成功退出表示计数与已分类差异可复现，不表示参考实现全部比较通过。
+脚本下载固定 revision 的 `demo/TDTtranslator.js` 与 `demo/TDT_JSON_artefacts.zip`，核对内置 SHA-256 后执行原样转换器；只在临时目录加载上游资料，不改写上游算法、不将其复制进本项目发行包。可用 `--source-dir` 指定包含 `tdt-TDTtranslator.js` 和 `tdt-TDT_JSON_artefacts.zip` 的离线目录，仍执行相同摘要检查；`--output` 可保存完整结果。比较的预期来自独立规范 oracle，实际库对这些预期的核验由四目标 MoonBit 测试完成。成功退出表示计数与已分类差异可复现，不表示参考实现全部比较通过。
 
 
 参考为 [gs1/TDT](https://github.com/gs1/TDT/tree/a655cc35bff6bad4f60b41c4d40d324e4caaef77) 的 `a655cc35bff6bad4f60b41c4d40d324e4caaef77`，上游代码按 Apache-2.0 许可，上游 README 标注 TDS 2.2 / TDT 2.2，而本项目规范基线为 TDS 2.3.0。比较执行未修改的 `TDTtranslator.js` 与同 revision 的 JSON ZIP，显式提供 GCP 长度及 filter，不启用真实 GCP 分配查询。上述 1008 条输入为独立合成数据，不是官方发布的测试语料，也不证明任何前缀真实获分配。原样比较结果：编码 **960/1008**、解码 **888/1008** 一致，不能记作 1008/1008。
@@ -45,7 +45,7 @@ python3 scripts/compare_gs1_reference.py
 
 ## 六条可复现的代表性输入/输出
 
-下列是仓库 `moonepc_test.mbt` 的官方 TDT 参考向量，方向为 tag URI → EPC-96 网络序十六进制，再解码回相同 tag URI（hex 书写形式为高位字节在前）：
+下列是仓库 `moonepc_test.mbt` 中与固定 TDT 工具核对过的项目样例（不是官方测试集），方向为 tag URI → EPC-96 网络序十六进制，再解码回相同 tag URI（hex 书写形式为高位字节在前）：
 
 | Scheme | Tag URI | 96-bit hex |
 | --- | --- | --- |
@@ -66,3 +66,10 @@ moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 ```
 
 表中六个代表性向量用于快速复现；结合上面的独立向量、错误路径和差异分析作为范围内证据，不单独证明完整标准符合性或官方认证。
+
+## 来源与分发
+
+- **本项目**：MoonBit 库、CLI、配套脚本和自生成测试按 [Apache-2.0](../LICENSE) 发布。再分发时附许可证，保留适用的版权、专利、商标和署名声明，对修改过的文件作显著说明；有相关 NOTICE 时按许可保留适用内容。此许可不替第三方资料授权。
+- **规范与样本**：[TDS 2.3.0](https://ref.gs1.org/standards/tds/2.3.0/) 和 [TDT 2.2.0](https://ref.gs1.org/standards/tdt/2.2.0/) 为 GS1 AISBL 的规范资料。分区数值按 TDS §§14.3、14.4 的字段表手工录入，[向量生成器](../scripts/generate_tds_vectors.py) 列出表号并用大整数计算预期值。包内没有标准原文。文档版权和实施标准可能涉及的其他权利应按 GS1 的条款、免责声明及 IP Policy 分别核实。
+- **可选对照工具**：[gs1/TDT 固定版本](https://github.com/gs1/TDT/tree/a655cc35bff6bad4f60b41c4d40d324e4caaef77) 的转换器代码采用 Apache-2.0。[比较脚本](../scripts/compare_gs1_reference.py) 校验外部 JS 与 JSON ZIP 的摘要，在临时目录运行对照；它们不是库的运行时依赖，也不随源码包分发。不能由工具许可推定标准数据的再分发授权。
+- **构建依赖**：工具链提供 `moonbitlang/core`（`1.0.0-rc2+ca74ebe6d`），包括 CLI 引用的 `core/env`。标准库采用 Apache-2.0 并附第三方 NOTICE。此处发布源码，不内置标准库；另行分发可执行文件时应检查实际包含的组件并附相应许可和适用声明。

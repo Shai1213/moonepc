@@ -1,6 +1,6 @@
 ///|
 fn usage() -> Unit {
-  println("MoonEPC 0.1.2")
+  println("MoonEPC 0.1.3")
   println("Usage:")
   println("  moonepc --help")
   println("  moonepc --version")
@@ -73,7 +73,7 @@ fn main {
     return
   }
   if args.length() == 2 && (args[1] == "--version" || args[1] == "-V") {
-    println("0.1.2")
+    println("0.1.3")
     return
   }
   if args.length() < 3 {
@@ -92,6 +92,8 @@ fn main {
       match parse_filter(args[2]) {
         Some(filter) =>
           match @moonepc.parse_epc96_identity_uri(input, filter) {
+            Err(@moonepc.UnsupportedScheme(_)) =>
+              fail("unsupported EPC URI scheme")
             Ok(value) =>
               match value.encode_hex() {
                 Ok(hex) => println(hex)
@@ -103,6 +105,7 @@ fn main {
       }
     "bits-encode" =>
       match @moonepc.parse_epc96_tag_uri(input) {
+        Err(@moonepc.UnsupportedScheme(_)) => fail("unsupported EPC URI scheme")
         Ok(value) =>
           match value.encode_bit_string() {
             Ok(bits) => println(bits)
@@ -117,6 +120,7 @@ fn main {
       }
     "encode" =>
       match @moonepc.parse_epc96_tag_uri(input) {
+        Err(@moonepc.UnsupportedScheme(_)) => fail("unsupported EPC URI scheme")
         Ok(value) =>
           match value.encode_hex() {
             Ok(hex) => println(hex)

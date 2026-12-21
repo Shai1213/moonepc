@@ -9,16 +9,16 @@ MoonEPC 是一个纯 MoonBit 的 GS1 EPC 标识与 RFID tag-memory 编解码库�
 
 ## 环境与安装
 
-- MoonBit 编译器固定为 `1.0.0-rc1+3c0520448`（CLI `0.1.20261126`），与 CI 一致。
+- MoonBit 编译器固定为 `1.0.0-rc2+ca74ebe6d`（CLI `0.1.20261207`），与 CI 一致。
 - 已验证目标：`wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。
-- 包坐标：[`Shai1213/moonepc@0.1.2`](https://mooncakes.io/docs/Shai1213/moonepc@0.1.2/)。
+- 包坐标：[`Shai1213/moonepc@0.1.3`](https://mooncakes.io/docs/Shai1213/moonepc@0.1.3/)。
 - 通用入口：`parse_epc96_tag_uri` 按 tag URI 前缀识别编码；`parse_epc96_identity_uri` 解析身份 URI 并要求调用方提供 tag filter；`decode_epc96` 按 EPC header 识别 hex 输入。
 
 在消费者项目的 `moon.mod` 中加入精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.2",
+  "Shai1213/moonepc@0.1.3",
 }
 ```
 
@@ -112,7 +112,7 @@ GitHub Actions 固定上述工具链，在 push、pull request 和手动触发�
 
 ## 验证与限制
 
-当前 50 个测试用例在 `wasm`、`wasm-gc`、`js`、Linux `native` 各通过 50/50。独立 Python 大整数 oracle 不调用 MoonEPC：按规范字段表生成 1008 条固定正向向量（6 schemes × 7 partitions × 8 filters × 零值/上界/非对称值），同时验证 typed/generic URI、hex、bytes、bits 和 identity+filter；另含 83 条非法二进制和 448 条非法数字/filter URI。回归还覆盖 SSCC 全部 24 个保留位、250 个不支持 header、缓冲区原子失败及 offset/stride 边界。这些是合成固定样本，不是官方测试集，也非输入空间穷举。
+当前 52 个测试用例在 `wasm`、`wasm-gc`、`js`、Linux `native` 各通过 52/52。独立 Python 大整数 oracle 不调用 MoonEPC：按规范字段表生成 1008 条固定正向向量（6 schemes × 7 partitions × 8 filters × 零值/上界/非对称值），同时验证 typed/generic URI、hex、bytes、bits 和 identity+filter；另含 83 条非法二进制和 448 条非法数字/filter URI。回归还覆盖 SSCC 全部 24 个保留位、250 个不支持 header、缓冲区原子失败及 offset/stride 边界。这些是合成固定样本，不是官方测试集，也非输入空间穷举。
 
 当前不支持 SGTIN-198、GRAI-170、字母数字型 GIAI、CPI、GID 等其他 scheme，以及 EPC URI 通用解析。遇到未知 header、错误长度、非法字符或字段越界时返回错误，而不是猜测或修复输入。
 
@@ -121,3 +121,5 @@ GitHub Actions 固定上述工具链，在 push、pull request 和手动触发�
 规范基线固定为 GS1 EPC Tag Data Standard (TDS) Release 2.3.0，TDT 2.2.0 作为机器可读参考；项目只针对 SGTIN-96、SSCC-96、SGLN-96、GRAI-96、数字型 GIAI-96、GDTI-96 定义范围内的符合性目标，不声称支持完整 TDS/TDT 或已取得 GS1 认证。TDS 2.3.0 新增的 “++” schemes 不在当前范围。固定 GS1 TDT 参考实现与 1008 条合成样本比较：编码 960/1008、解码 888/1008 原样一致；其余差异分别涉及 partition 0 空字段及大整数精度，未伪装为全部一致。明确目标、差异依据、测试覆盖和六个代表性 I/O 见 [TDS 2.3.0 conformance scope](docs/gs1-tds-2.3-conformance.md)。本项目为独立 MoonBit 实现，不复制上游实现代码或生成数据。官方标准：[TDS 2.3.0](https://ref.gs1.org/standards/tds/2.3.0/)；[TDT 2.2.0](https://ref.gs1.org/standards/tdt/2.2.0/)。
 
 代码按 Apache-2.0 许可发布，详见 [LICENSE](LICENSE)。本项目使用 AI 辅助编写与审阅代码、测试及文档；协议行为仍须以标准来源和可复现测试验证。
+
+[来源与分发说明](docs/gs1-tds-2.3-conformance.md#来源与分发)区分项目自有代码和测试、GS1 标准、外部参考工具与标准库。公开源码包不包含 GS1 文档、TDT 工具或其 JSON 数据，也不内置标准库源码。

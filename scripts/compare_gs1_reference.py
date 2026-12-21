@@ -26,7 +26,7 @@ ARTIFACTS = {
 def compare(work, source_dir, node):
     for name, expected in ARTIFACTS.items():
         if source_dir is None:
-            url = f'https://raw.githubusercontent.com/gs1/TDT/{REVISION}/{name}'
+            url = f'https://raw.githubusercontent.com/gs1/TDT/{REVISION}/demo/{name}'
             with urllib.request.urlopen(url, timeout=60) as response:
                 data = response.read()
         else:

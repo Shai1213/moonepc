@@ -14,6 +14,8 @@ Pure-identity URIs omit the physical tag filter. MoonEPC therefore requires the 
 
 The byte API uses exactly 12 bytes per tag. `decode_epc96_bytes_at` and `encode_epc96_bytes_into` accept an offset into a caller-owned buffer and validate the full range before reading or writing. Fixed-stride record helpers accept a stride and EPC offset; decoding reports each row independently so a malformed row does not discard later rows. These APIs describe an EPC memory field only, not a reader protocol frame, checksum or air-interface message.
 
+For row `i`, the EPC field begins at `start + i * stride + record_offset`. Missing or partial fields report `InvalidByteOffset` with that logical address, not the end of the buffer. An address above `Int32` maximum reports `InvalidField("record_offset_overflow")` for that row. Later rows are never redirected to an earlier byte range.
+
 ## Verification boundary
 
 Tests cover all six supported headers, partition boundaries, malformed decimal fields, invalid binary partition values, URI identity/filter behavior, byte order, offsets and partial records. An independent Python bigint oracle supplies 1008 synthetic valid vectors and invalid-input cases; a pinned GS1 TDT implementation has separately classified differences. See [conformance evidence](gs1-tds-2.3-conformance.md). This is finite evidence, not certification against the complete GS1 test corpus.

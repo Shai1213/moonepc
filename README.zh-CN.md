@@ -8,13 +8,13 @@ MoonEPC 是纯 MoonBit 实现的 GS1 EPC 标识与 RFID tag-memory 编解码库�
 
 ## 安装
 
-MoonBit 编译器固定为 `1.0.0-rc1+3c0520448`（CLI `0.1.20261126`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.2/) 为准；模块坐标为 `Shai1213/moonepc@0.1.2`。
+MoonBit 编译器固定为 `1.0.0-rc2+ca74ebe6d`（CLI `0.1.20261207`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.3/) 为准；模块坐标为 `Shai1213/moonepc@0.1.3`。
 
 在消费者项目的 `moon.mod` 中添加精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.2",
+  "Shai1213/moonepc@0.1.3",
 }
 ```
 
@@ -107,7 +107,7 @@ moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 
 GitHub Actions 固定上述工具链，在 push、pull request 和手动触发时检查格式、接口和独立向量完整性，严格构建/检查全目标，运行四目标测试及 CLI 正反向/参数错误回归。本地 native 验证平台为 Linux/GCC；不能据此宣称 Windows native 已通过。
 
-当前 50 个测试用例在四目标各通过 50/50。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
+当前 52 个测试用例在四目标各通过 52/52。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
 
 ## 兼容性边界
 
@@ -118,3 +118,5 @@ GitHub Actions 固定上述工具链，在 push、pull request 和手动触发�
 ## 许可与 AI 披露
 
 代码按 Apache-2.0 许可发布，见 [LICENSE](LICENSE)。代码、测试和文档使用 AI 辅助编写与审阅；项目维护者仍负责核对标准约束、来源和实现正确性。
+
+[来源与分发说明](docs/gs1-tds-2.3-conformance.md#来源与分发)区分项目自有代码和测试、GS1 标准、外部参考工具与标准库。公开源码包不包含 GS1 文档、TDT 工具或其 JSON 数据，也不内置标准库源码。
