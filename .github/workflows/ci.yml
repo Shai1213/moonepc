@@ -153,13 +153,15 @@ jobs:
       - name: Separate payloads from diagnostics
         run: |
           python3 scripts/test_cli_streams.py
+          streams="$(mktemp -d)"
+          trap 'rm -f -- "$streams/stdout" "$streams/stderr"; rmdir -- "$streams"' EXIT
           for target in wasm wasm-gc js native; do
             test "$(moon run --target "$target" cmd/main -- encode 'urn:epc:tag:[umi=1]:sgtin-96:3.0614141.812345.6789')" = '3074257bf7194e4000001a85'
-            if moon run --target "$target" cmd/main -- sgtin-decode 310072fa6468503039000000 >out.txt 2>err.txt; then exit 1; fi
-            test ! -s out.txt
-            grep -Fx 'error: unsupported EPC header: 49' err.txt
-            if moon run --target "$target" cmd/main -- >out.txt 2>err.txt; then exit 1; fi
-            test ! -s out.txt
-            grep -Fx 'Usage:' err.txt
-            grep -Fx 'error: expected a command and input' err.txt
+            if moon run --target "$target" cmd/main -- sgtin-decode 310072fa6468503039000000 >"$streams/stdout" 2>"$streams/stderr"; then exit 1; fi
+            test ! -s "$streams/stdout"
+            grep -Fx 'error: unsupported EPC header: 49' "$streams/stderr"
+            if moon run --target "$target" cmd/main -- >"$streams/stdout" 2>"$streams/stderr"; then exit 1; fi
+            test ! -s "$streams/stdout"
+            grep -Fx 'Usage:' "$streams/stderr"
+            grep -Fx 'error: expected a command and input' "$streams/stderr"
           done
