@@ -1,6 +1,6 @@
 ///|
 fn usage(emit : (String) -> Unit) -> Unit {
-  emit("MoonEPC 0.1.4")
+  emit("MoonEPC 0.1.5")
   emit("Usage:")
   emit("  moonepc --help")
   emit("  moonepc --version")
@@ -73,7 +73,7 @@ fn main {
     return
   }
   if args.length() == 2 && (args[1] == "--version" || args[1] == "-V") {
-    println("0.1.4")
+    println("0.1.5")
     return
   }
   if args.length() < 3 {

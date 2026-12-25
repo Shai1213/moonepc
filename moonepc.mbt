@@ -492,10 +492,21 @@ pub fn decode_epc96(hex : String) -> Result[Epc96, EpcError] {
 }
 
 ///|
+// Keep ordinary diagnostics exact without wrapping a large size into a
+// negative (or even apparently valid) Int32 bit count.
+fn invalid_bit_length(length : Int32, bits_per_unit : Int32) -> EpcError {
+  if length > 0x7fffffff / bits_per_unit {
+    InvalidField("bit_length_overflow")
+  } else {
+    InvalidBitLength(length * bits_per_unit)
+  }
+}
+
+///|
 /// Decode exactly 12 network-order bytes by their EPC-96 header.
 pub fn decode_epc96_bytes(bytes : Array[Byte]) -> Result[Epc96, EpcError] {
   if bytes.length() != 12 {
-    return Err(InvalidBitLength(bytes.length() * 8))
+    return Err(invalid_bit_length(bytes.length(), 8))
   }
   let hex = bytes
     .map(fn(byte) { padded(byte.to_uint().to_string(radix=16), 2) })
@@ -554,6 +565,34 @@ let partitions : Array[Partition] = [
   { company_digits: 7, company_bits: 24, item_digits: 6, item_bits: 20, },
   { company_digits: 6, company_bits: 20, item_digits: 7, item_bits: 24, },
 ]
+
+///|
+// All schemes have a fixed arity. Keep empty components (partition 0),
+// but never materialize an unbounded list for a separator-heavy input.
+fn uri_components(
+  body : StringView,
+  labels : Array[String],
+  arity_error : String,
+) -> Result[Array[String], EpcError] {
+  let fields = []
+  for part in body.split(".") {
+    let i = fields.length()
+    if i == labels.length() {
+      return Err(InvalidField(arity_error))
+    }
+    // Even the largest GIAI-96 asset fits in 19 decimal digits. Reject
+    // overlong fields before copying them or expanding an identity to a tag.
+    if part.length() > 19 {
+      return Err(InvalidField(labels[i]))
+    }
+    fields.push(part.to_owned())
+  }
+  if fields.length() == labels.length() {
+    Ok(fields)
+  } else {
+    Err(InvalidField(arity_error))
+  }
+}
 
 ///|
 fn number(text : String) -> Int64? {
@@ -630,12 +669,14 @@ fn parse_sgtin_fields(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let parts = uri[prefix.length():]
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if parts.length() != 4 {
-    return Err(InvalidField("components"))
+  let parts = match
+    uri_components(
+      uri[prefix.length():],
+      ["filter", "company_prefix_length", "item_reference", "serial"],
+      "components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   if parts[0].length() != 1 {
     return Err(InvalidField("filter"))
@@ -726,13 +767,14 @@ fn parse_sscc_fields(controls : String, uri : String) -> Result[Sscc, EpcError] 
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 3 {
-    return Err(InvalidField("components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["filter", "company_prefix_length", "serial_reference"],
+      "components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   if fields[0].length() != 1 {
     return Err(InvalidField("filter"))
@@ -804,13 +846,14 @@ pub fn parse_sscc_identity_uri(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 2 {
-    return Err(InvalidField("identity_components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["company_prefix_length", "serial_reference"],
+      "identity_components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   parse_sscc_tag_uri(
     "urn:epc:tag:sscc-96:" +
@@ -835,13 +878,14 @@ pub fn parse_sgln_identity_uri(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 3 {
-    return Err(InvalidField("identity_components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["company_prefix_length", "location_reference", "extension"],
+      "identity_components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   parse_sgln_tag_uri(
     "urn:epc:tag:sgln-96:" +
@@ -871,13 +915,14 @@ fn parse_sgln_fields(controls : String, uri : String) -> Result[Sgln, EpcError] 
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 4 {
-    return Err(InvalidField("components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["filter", "company_prefix_length", "location_reference", "extension"],
+      "components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   if fields[0].length() != 1 {
     return Err(InvalidField("filter"))
@@ -1045,13 +1090,14 @@ fn parse_grai_fields(controls : String, uri : String) -> Result[Grai, EpcError] 
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 4 {
-    return Err(InvalidField("components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["filter", "company_prefix_length", "asset_type", "serial"],
+      "components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   if fields[0].length() != 1 {
     return Err(InvalidField("filter"))
@@ -1107,13 +1153,14 @@ pub fn parse_grai_identity_uri(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 3 {
-    return Err(InvalidField("identity_components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["company_prefix_length", "asset_type", "serial"],
+      "identity_components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   parse_grai_tag_uri(
     "urn:epc:tag:grai-96:" +
@@ -1248,13 +1295,14 @@ fn parse_giai_fields(controls : String, uri : String) -> Result[Giai, EpcError] 
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 3 {
-    return Err(InvalidField("components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["filter", "company_prefix_length", "asset_reference"],
+      "components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   if fields[0].length() != 1 {
     return Err(InvalidField("filter"))
@@ -1303,13 +1351,14 @@ pub fn parse_giai_identity_uri(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 2 {
-    return Err(InvalidField("identity_components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["company_prefix_length", "asset_reference"],
+      "identity_components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   parse_giai_tag_uri(
     "urn:epc:tag:giai-96:" +
@@ -1422,13 +1471,14 @@ fn parse_gdti_fields(controls : String, uri : String) -> Result[Gdti, EpcError] 
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 4 {
-    return Err(InvalidField("components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["filter", "company_prefix_length", "document_type", "serial"],
+      "components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   if fields[0].length() != 1 {
     return Err(InvalidField("filter"))
@@ -1484,13 +1534,14 @@ pub fn parse_gdti_identity_uri(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let fields = uri[prefix.length():]
-    .to_owned()
-    .split(".")
-    .map(fn(part) { part.to_owned() })
-    .collect()
-  if fields.length() != 3 {
-    return Err(InvalidField("identity_components"))
+  let fields = match
+    uri_components(
+      uri[prefix.length():],
+      ["company_prefix_length", "document_type", "serial"],
+      "identity_components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   parse_gdti_tag_uri(
     "urn:epc:tag:gdti-96:" +
@@ -1695,10 +1746,14 @@ pub fn parse_sgtin_identity_uri(
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  let body = uri[prefix.length():].to_owned()
-  let parts = body.split(".").map(fn(part) { part.to_owned() }).collect()
-  if parts.length() != 3 {
-    return Err(InvalidField("identity_components"))
+  let parts = match
+    uri_components(
+      uri[prefix.length():],
+      ["company_prefix_length", "item_reference", "serial"],
+      "identity_components",
+    ) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
   }
   parse_sgtin_tag_uri(
     "urn:epc:tag:sgtin-96:" +
@@ -1757,7 +1812,7 @@ fn hex_digit(c : Char) -> Int32? {
 ///|
 fn parse_hex_words(hex : String) -> Result[Array[Int32], EpcError] {
   if hex.length() != 24 {
-    return Err(InvalidBitLength(hex.length() * 4))
+    return Err(invalid_bit_length(hex.length(), 4))
   }
   let words = [0, 0, 0]
   for i in 0..<24 {

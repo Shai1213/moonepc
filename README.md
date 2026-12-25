@@ -11,14 +11,14 @@ MoonEPC 提供 GS1 EPC 标识与 RFID tag-memory 编解码库和命令行工具�
 
 - MoonBit 编译器固定为 `1.0.0-rc3+59b6157b9`（CLI `0.1.20261218`），与 CI 一致。
 - 已验证目标：`wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。
-- 包坐标：[`Shai1213/moonepc@0.1.4`](https://mooncakes.io/docs/Shai1213/moonepc@0.1.4/)。
+- 包坐标：[`Shai1213/moonepc@0.1.5`](https://mooncakes.io/docs/Shai1213/moonepc@0.1.5/)。
 - 通用入口：`parse_epc96_tag_uri` 按 tag URI 前缀识别编码；`parse_epc96_identity_uri` 解析身份 URI 并要求调用方提供 tag filter；`decode_epc96` 按 EPC header 识别 hex 输入。
 
 在消费者项目的 `moon.mod` 中加入精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.4",
+  "Shai1213/moonepc@0.1.5",
 }
 ```
 
@@ -93,7 +93,9 @@ pure-identity URI 不含物理标签 filter。`parse_epc96_identity_uri` 与各 
 
 对位级适配可用 `encode_bit_string` 和 `decode_epc96_bit_string` 在 96 字符二进制表示与 EPC 值之间转换。固定长度读写器记录可用 `encode_epc96_records` 与 `decode_epc96_records` 指定记录步长和 EPC 在记录内的偏移；编码时周边字节使用指定填充值，解码时每条记录独立返回结果。批量 URI 解析 API 保留输入顺序，identity 批量解析要求 URI 与 filter 数组长度相同。
 
-### 0.1.4 的输入与输出约定
+### 0.1.5 的输入与输出约定
+
+hex 和 bytes 长度错误以位数报告；位数超过 Int32 上限时返回 `InvalidField("bit_length_overflow")`，不会回绕为负数。
 
 六种 tag URI 在 `urn:epc:tag:` 后可带按 `att`、`umi`、`xpc` 排列的控制字段。例如：
 
@@ -129,7 +131,7 @@ GitHub Actions 固定上述工具链，在 push、pull request 和手动触发�
 
 ## 验证与限制
 
-当前源码的 58 个测试用例在 `wasm`、`wasm-gc`、`js`、Linux `native` 各通过 58/58。独立 Python 大整数 oracle 不调用 MoonEPC：按规范字段表生成 1008 条固定正向向量（6 schemes × 7 partitions × 8 filters × 零值/上界/非对称值），同时验证 typed/generic URI、hex、bytes、bits 和 identity+filter；另含 83 条非法二进制和 448 条非法数字/filter URI。回归还覆盖 SSCC 全部 24 个保留位、250 个不支持 header、缓冲区原子失败及 offset/stride 边界。这些是合成固定样本，不是官方测试集，也非输入空间穷举。
+当前源码的 61 个测试用例在 `wasm`、`wasm-gc`、`js`、Linux `native` 各通过 61/61。独立 Python 大整数 oracle 不调用 MoonEPC：按规范字段表生成 1008 条固定正向向量（6 schemes × 7 partitions × 8 filters × 零值/上界/非对称值），同时验证 typed/generic URI、hex、bytes、bits 和 identity+filter；另含 83 条非法二进制和 448 条非法数字/filter URI。回归还覆盖 SSCC 全部 24 个保留位、250 个不支持 header、缓冲区原子失败及 offset/stride 边界。这些是合成固定样本，不是官方测试集，也非输入空间穷举。
 
 当前不支持 SGTIN-198、GRAI-170、字母数字型 GIAI、CPI、GID 等其他 scheme，以及 EPC URI 通用解析。遇到未知 header、错误长度、非法字符或字段越界时返回错误，而不是猜测或修复输入。
 

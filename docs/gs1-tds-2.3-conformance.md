@@ -29,7 +29,7 @@ TDS 2.3.0 新增的 “++” schemes、其他 EPC schemes/编码长度、TDS 中
 
 `scripts/generate_tds_vectors.py` 是独立 Python 大整数 oracle，手工转录六种规范位布局和分区宽度，不读取、不导入、不调用 MoonEPC。固定输出为 `tds_vectors_test.mbt`：1008 条正向样本（6 × 7 partitions × 8 filters × 3 配置：零值、最大值、非对称值），同时核验 typed/generic URI、hex、bytes、bits、identity+显式 filter。GIAI 样本包含超出 JavaScript 安全整数范围的数值。另有 83 条非法二进制（含十进制容量溢出和 partition 7）及 448 条非法数字/filter URI。检查脚本在普通模式与 `python3 -O` 下均显式校验数据。执行 `python3 scripts/generate_tds_vectors.py --check` 检查固定数据完整性，再运行四目标测试；重新生成后应执行 `moon fmt`。
 
-`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 58 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 58/58。固定工具链为 `1.0.0-rc3+59b6157b9`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
+`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 61 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 61/61。固定工具链为 `1.0.0-rc3+59b6157b9`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
 
 ### 固定官方参考实现及真实差异
 

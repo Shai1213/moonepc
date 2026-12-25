@@ -125,6 +125,14 @@ def generate():
               '  }', '}', '']
     return '\n'.join(lines)
 
+def fixture_tokens(text):
+    # moon fmt may wrap tuples and add trailing commas. Keep strings intact
+    # and compare the executable test bodies too, including comment markers.
+    tokens = re.findall(r'"[^"\n]*"|[A-Za-z0-9_]+|\S', text)
+    return [t for i, t in enumerate(tokens)
+            if not (t == ',' and i + 1 < len(tokens) and tokens[i + 1] in (')', ']'))]
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
@@ -144,6 +152,8 @@ if __name__ == '__main__':
         tokens = re.compile(r'"(?:urn:epc:tag:[^"]*|[01]{96}|[0-9a-f]{24})"')
         if tokens.findall(fixture) != tokens.findall(expected):
             raise ValueError('Regenerate negative fixture data')
+        if fixture_tokens(fixture) != fixture_tokens(expected):
+            raise ValueError('Regenerate vector test code and assertions')
         print('1008 independent synthetic TDS vector data pairs verified in order')
     else:
         with target.open('w', encoding='utf-8', newline='\n') as output:

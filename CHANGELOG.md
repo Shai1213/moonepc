@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+
+- Prevent overflow in bit-length diagnostics for oversized byte arrays and hex strings.
+- Bound component collection in all six tag and identity URI parsers. Reject oversized fields before constructing a longer tag URI that could exceed the runtime string limit.
+- Check executable vector assertions as well as fixtures, reconcile per-row reference translations, and verify complete CLI diagnostics.
+- Exclude Python bytecode caches from the source package after running the verification scripts.
+
 ## 0.1.4
 
 - Preserve validated tag controls in URI conversions, separate from the EPC payload.

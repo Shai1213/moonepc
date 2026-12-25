@@ -8,13 +8,13 @@ MoonEPC 提供 GS1 EPC 标识与 RFID tag-memory 编解码库和命令行工具�
 
 ## 安装
 
-MoonBit 编译器固定为 `1.0.0-rc3+59b6157b9`（CLI `0.1.20261218`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.4/) 为准；模块坐标为 `Shai1213/moonepc@0.1.4`。
+MoonBit 编译器固定为 `1.0.0-rc3+59b6157b9`（CLI `0.1.20261218`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.5/) 为准；模块坐标为 `Shai1213/moonepc@0.1.5`。
 
 在消费者项目的 `moon.mod` 中添加精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.4",
+  "Shai1213/moonepc@0.1.5",
 }
 ```
 
@@ -90,7 +90,9 @@ assert_eq(decoded.to_tag_uri(), epc.to_tag_uri())
 
 身份 URI 与 tag URI 有意分开：`parse_epc96_identity_uri` 和各 scheme 的 identity parser 要求显式传入 filter，避免从不含 filter 的身份标识中推断标签用途。
 
-### 0.1.4 的输入与输出约定
+### 0.1.5 的输入与输出约定
+
+hex 和 bytes 长度错误以位数报告；位数超过 Int32 上限时返回 `InvalidField("bit_length_overflow")`，不会回绕为负数。
 
 六种 tag URI 在 `urn:epc:tag:` 后可带按 `att`、`umi`、`xpc` 排列的控制字段。例如：
 
@@ -124,7 +126,7 @@ moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 
 GitHub Actions 固定上述工具链，在 push、pull request 和手动触发时检查格式、接口和独立向量完整性，严格构建/检查全目标，运行四目标测试及 CLI 正反向/参数错误回归。本地 native 验证平台为 Linux/GCC；不能据此宣称 Windows native 已通过。
 
-当前源码的 58 个测试用例在四目标各通过 58/58。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
+当前源码的 61 个测试用例在四目标各通过 61/61。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
 
 ## 兼容性边界
 

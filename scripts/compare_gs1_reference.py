@@ -29,6 +29,25 @@ def check_counts(result):
         raise ValueError(f'Unexpected pinned comparison counts: {counts}')
 
 
+def check_rows(inputs, result):
+    # Totals alone cannot catch a skipped vector replaced by a duplicate.
+    rows = result['results']
+    if len(rows) != len(inputs):
+        raise ValueError('Incomplete reference results')
+    encoded = decoded = 0
+    for i, (vector, row) in enumerate(zip(inputs, rows)):
+        if any(row.get(k) != v for k, v in vector.items()):
+            raise ValueError(f'Reference input mismatch at row {i}')
+        encode_match = row.get('encoded', '').lower() == vector['hex']
+        decode_match = row.get('decoded') == vector['uri']
+        if row.get('encodeMatch') is not encode_match or row.get('decodeMatch') is not decode_match:
+            raise ValueError(f'Incorrect reference match flag at row {i}')
+        encoded += encode_match
+        decoded += decode_match
+    if (encoded, decoded) != (result['encodePass'], result['decodePass']):
+        raise ValueError('Reference totals disagree with individual translations')
+
+
 def compare(work, source_dir, node):
     for name, expected in ARTIFACTS.items():
         if source_dir is None:
@@ -56,6 +75,7 @@ def compare(work, source_dir, node):
     subprocess.run([node, str(Path(__file__).with_suffix('.cjs')), str(work)], check=True)
     result = json.loads((work / 'official-interop-results.json').read_text(encoding='utf-8'))
     check_counts(result)
+    check_rows(inputs, result)
     return result
 
 
