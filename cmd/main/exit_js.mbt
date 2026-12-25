@@ -1,12 +1,7 @@
 ///|
 #cfg(target="js")
 extern "js" fn cli_exit_failure(code : Int32) -> Unit =
-  #| function(code) {
-  #|   if (typeof process !== "undefined" && typeof process.exit === "function") {
-  #|     process.exit(code);
-  #|   }
-  #|   throw new Error("CLI process exit is unavailable");
-  #| }
+  #| function(code) { process.exitCode = code; }
 
 ///|
 #cfg(target="js")
@@ -20,3 +15,8 @@ fn cli_args() -> Array[String] {
     args[1:].to_owned()
   }
 }
+
+///|
+#cfg(target="js")
+extern "js" fn cli_error_line(line : String) -> Unit =
+  #| function(line) { process.stderr.write(line + "\n"); }

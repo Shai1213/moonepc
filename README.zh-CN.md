@@ -1,6 +1,6 @@
 # MoonEPC
 
-MoonEPC 是纯 MoonBit 实现的 GS1 EPC 标识与 RFID tag-memory 编解码库及命令行工具。它将严格校验的 EPC tag URI、pure-identity URI 和 EPC-96 的 96 位数据互相转换，面向读写器适配层、供应链/资产服务和协议测试工具。
+MoonEPC 提供 GS1 EPC 标识与 RFID tag-memory 编解码库和命令行工具。核心库用纯 MoonBit 实现，CLI 使用各运行时的参数、退出和标准错误流接口。它将严格校验的 EPC tag URI、pure-identity URI 和 EPC-96 的 96 位数据互相转换，面向读写器适配层、供应链/资产服务和协议测试工具。
 
 当前支持 SGTIN-96、SSCC-96、SGLN-96、GRAI-96、数字型 GIAI-96 与 GDTI-96。项目不实现通用 GS1 Application Identifier/条码解析、GS1 Digital Link、EPCIS 事件、RFID 空口帧或 CRC、硬件读写器驱动，也不声称覆盖完整 GS1 Tag Data Standard / Tag Data Translation。
 
@@ -8,13 +8,13 @@ MoonEPC 是纯 MoonBit 实现的 GS1 EPC 标识与 RFID tag-memory 编解码库�
 
 ## 安装
 
-MoonBit 编译器固定为 `1.0.0-rc2+ca74ebe6d`（CLI `0.1.20261207`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.3/) 为准；模块坐标为 `Shai1213/moonepc@0.1.3`。
+MoonBit 编译器固定为 `1.0.0-rc3+59b6157b9`（CLI `0.1.20261218`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.4/) 为准；模块坐标为 `Shai1213/moonepc@0.1.4`。
 
 在消费者项目的 `moon.mod` 中添加精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.3",
+  "Shai1213/moonepc@0.1.4",
 }
 ```
 
@@ -90,12 +90,29 @@ assert_eq(decoded.to_tag_uri(), epc.to_tag_uri())
 
 身份 URI 与 tag URI 有意分开：`parse_epc96_identity_uri` 和各 scheme 的 identity parser 要求显式传入 filter，避免从不含 filter 的身份标识中推断标签用途。
 
+### 0.1.4 的输入与输出约定
+
+六种 tag URI 在 `urn:epc:tag:` 后可带按 `att`、`umi`、`xpc` 排列的控制字段。例如：
+
+```sh
+moon run --target wasm cmd/main -- encode 'urn:epc:tag:[att=x01][umi=1][xpc=x0004]:sgtin-96:3.0614141.812345.6789'
+# 3074257bf7194e4000001a85
+```
+
+`to_tag_uri()` 和内存中的 `to_identity().to_epc96()` 保留控制字段。纯身份 URI 不含控制字段或 filter；96 位 EPC 载荷包含 filter，但不包含控制字段。仅用 hex、bits 或 bytes 解码不能恢复这些字段，需要保留完整 tag URI。这里不执行读写器的控制字写入。
+
+CLI 成功时将结果写到 stdout；失败时以状态码 1 退出，诊断和随附用法只写 stderr。`--help` 和 `--version` 正常写 stdout。`InvalidField("company_prefix_length")` 表示公司前缀不是 6–12 位；`InvalidPartition(7)` 专指二进制分区异常。
+
+记录解码要求 `0 <= start <= buffer.length()`、`count >= 0`、`stride >= 12` 且 `0 <= record_offset <= stride - 12`。条件不满足时整体返回错误；满足时，缺失或截断的 EPC 按行报告逻辑偏移，超过 Int32 范围则报告 `record_offset_overflow`。调用方须限制输入长度、记录数和总分配字节数。
+
 ## 开发与验证
 
 ```sh
 moon info
 moon fmt
 python3 scripts/generate_tds_vectors.py --check
+python3 -O scripts/test_verification.py
+node scripts/test_reference.cjs
 moon build --target all --deny-warn
 moon check --target all --deny-warn
 moon test --target wasm --deny-warn
@@ -107,7 +124,7 @@ moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 
 GitHub Actions 固定上述工具链，在 push、pull request 和手动触发时检查格式、接口和独立向量完整性，严格构建/检查全目标，运行四目标测试及 CLI 正反向/参数错误回归。本地 native 验证平台为 Linux/GCC；不能据此宣称 Windows native 已通过。
 
-当前 52 个测试用例在四目标各通过 52/52。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
+当前源码的 58 个测试用例在四目标各通过 58/58。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
 
 ## 兼容性边界
 

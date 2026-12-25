@@ -23,6 +23,12 @@ ARTIFACTS = {
 }
 
 
+def check_counts(result):
+    counts = (result['total'], result['encodePass'], result['decodePass'], result['unexpectedDifferences'])
+    if counts != (1008, 960, 888, 0) or len(result['results']) != 1008:
+        raise ValueError(f'Unexpected pinned comparison counts: {counts}')
+
+
 def compare(work, source_dir, node):
     for name, expected in ARTIFACTS.items():
         if source_dir is None:
@@ -49,7 +55,7 @@ def compare(work, source_dir, node):
     (work / 'interop-inputs.json').write_text(json.dumps(inputs), encoding='utf-8')
     subprocess.run([node, str(Path(__file__).with_suffix('.cjs')), str(work)], check=True)
     result = json.loads((work / 'official-interop-results.json').read_text(encoding='utf-8'))
-    assert (result['total'], result['encodePass'], result['decodePass']) == (1008, 960, 888)
+    check_counts(result)
     return result
 
 

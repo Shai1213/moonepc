@@ -1,6 +1,7 @@
 ///|
 /// EPC identifier accepted by the SGTIN-96 codec.
 pub struct Sgtin {
+  priv controls : String
   filter : Int32
   company_prefix : String
   item_reference : String
@@ -10,6 +11,7 @@ pub struct Sgtin {
 ///|
 /// Serial Shipping Container Code represented as a tag URI.
 pub struct Sscc {
+  priv controls : String
   filter : Int32
   company_prefix : String
   serial_reference : String
@@ -18,6 +20,7 @@ pub struct Sscc {
 ///|
 /// Global Location Number represented as an SGLN-96 tag URI.
 pub struct Sgln {
+  priv controls : String
   filter : Int32
   company_prefix : String
   location_reference : String
@@ -27,6 +30,7 @@ pub struct Sgln {
 ///|
 /// Global Returnable Asset Identifier represented as a GRAI-96 tag URI.
 pub struct Grai {
+  priv controls : String
   filter : Int32
   company_prefix : String
   asset_type : String
@@ -36,6 +40,7 @@ pub struct Grai {
 ///|
 /// Global Individual Asset Identifier represented as a GIAI-96 tag URI.
 pub struct Giai {
+  priv controls : String
   filter : Int32
   company_prefix : String
   asset_reference : String
@@ -44,6 +49,7 @@ pub struct Giai {
 ///|
 /// Global Document Type Identifier represented as a GDTI-96 tag URI.
 pub struct Gdti {
+  priv controls : String
   filter : Int32
   company_prefix : String
   document_type : String
@@ -91,30 +97,87 @@ pub struct Epc96Info {
 pub struct Epc96Identity {
   uri : String
   filter : Int32
+  priv tag : Epc96
+}
+
+///|
+// TDS §12.2.2: controls belong to the URI, outside the 96 EPC bits.
+// Split only once. A second control section must not restart validation.
+fn split_tag_controls(input : String) -> Result[(String, String), EpcError] {
+  let prefix = "urn:epc:tag:"
+  if !input.has_prefix("urn:epc:tag:[") {
+    return Ok(("", input))
+  }
+  guard input[prefix.length():].split_once(":") is Some((section, body)) else {
+    return Err(InvalidField("controls"))
+  }
+  if body.has_prefix("[") {
+    return Err(InvalidField("controls"))
+  }
+  guard section.strip_prefix("[") is Some(rest) else {
+    return Err(InvalidField("controls"))
+  }
+  guard rest.strip_suffix("]") is Some(fields) else {
+    return Err(InvalidField("controls"))
+  }
+  let mut rank = 0
+  for field in fields.split("][") {
+    let next = if field.strip_prefix("att=x") is Some(hex) &&
+      valid_control_hex(hex, 2) {
+      1
+    } else if field == "umi=0" || field == "umi=1" {
+      2
+    } else if field.strip_prefix("xpc=x") is Some(hex) &&
+      (
+        valid_control_hex(hex, 4) ||
+        (valid_control_hex(hex, 8) && hex[0].to_int() >= '8'.to_int())
+      ) {
+      // The extended form includes word 2 only when bit 210h is set (§15.2.4).
+      3
+    } else {
+      return Err(InvalidField("controls"))
+    }
+    if next <= rank {
+      return Err(InvalidField("controls"))
+    }
+    rank = next
+  }
+  Ok((section.to_owned() + ":", prefix + body.to_owned()))
+}
+
+///|
+fn valid_control_hex(hex : StringView, width : Int32) -> Bool {
+  // In a URI, HexComponent is uppercase. Plain EPC hex input is case-insensitive.
+  hex.length() == width &&
+  hex.iter().all(fn(c) { (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') })
 }
 
 ///|
 /// Parse one supported EPC tag URI without requiring the caller to select a scheme.
-pub fn parse_epc96_tag_uri(uri : String) -> Result[Epc96, EpcError] {
+pub fn parse_epc96_tag_uri(input : String) -> Result[Epc96, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
   if uri.has_prefix("urn:epc:tag:sgtin-96:") {
-    return parse_sgtin_tag_uri(uri).map(fn(value) { SGTIN96(value) })
+    return parse_sgtin_fields(controls, uri).map(fn(value) { SGTIN96(value) })
   }
   if uri.has_prefix("urn:epc:tag:sscc-96:") {
-    return parse_sscc_tag_uri(uri).map(fn(value) { SSCC96(value) })
+    return parse_sscc_fields(controls, uri).map(fn(value) { SSCC96(value) })
   }
   if uri.has_prefix("urn:epc:tag:sgln-96:") {
-    return parse_sgln_tag_uri(uri).map(fn(value) { SGLN96(value) })
+    return parse_sgln_fields(controls, uri).map(fn(value) { SGLN96(value) })
   }
   if uri.has_prefix("urn:epc:tag:grai-96:") {
-    return parse_grai_tag_uri(uri).map(fn(value) { GRAI96(value) })
+    return parse_grai_fields(controls, uri).map(fn(value) { GRAI96(value) })
   }
   if uri.has_prefix("urn:epc:tag:giai-96:") {
-    return parse_giai_tag_uri(uri).map(fn(value) { GIAI96(value) })
+    return parse_giai_fields(controls, uri).map(fn(value) { GIAI96(value) })
   }
   if uri.has_prefix("urn:epc:tag:gdti-96:") {
-    return parse_gdti_tag_uri(uri).map(fn(value) { GDTI96(value) })
+    return parse_gdti_fields(controls, uri).map(fn(value) { GDTI96(value) })
   }
-  Err(UnsupportedScheme(uri))
+  Err(UnsupportedScheme(input))
 }
 
 ///|
@@ -261,9 +324,9 @@ pub fn Epc96::to_identity_uri(self : Epc96) -> String {
 }
 
 ///|
-/// Preserve the filter alongside the identity URI for lossless storage.
+/// Keep the immutable tag, including its filter and URI controls, in memory.
 pub fn Epc96::to_identity(self : Epc96) -> Epc96Identity {
-  { uri: self.to_identity_uri(), filter: self.inspect().filter, }
+  { uri: self.to_identity_uri(), filter: self.inspect().filter, tag: self, }
 }
 
 ///|
@@ -279,9 +342,9 @@ pub fn Epc96Identity::uri(self : Epc96Identity) -> String {
 }
 
 ///|
-/// Restore a typed tag value using the explicitly stored filter.
+/// Recover the original tag. The pure URI alone excludes filter and controls.
 pub fn Epc96Identity::to_epc96(self : Epc96Identity) -> Result[Epc96, EpcError] {
-  parse_epc96_identity_uri(self.uri, self.filter)
+  Ok(self.tag)
 }
 
 ///|
@@ -348,7 +411,8 @@ pub fn parse_epc96_identity_uri_batch(
 
 ///|
 /// Decode fixed-stride reader records containing a 12-byte EPC at `record_offset`.
-/// Each record is validated independently, so one invalid header does not hide later rows.
+/// Start must be within 0..=buffer.length(), even for zero rows. Invalid layouts
+/// fail the call; otherwise missing fields and malformed headers fail per row.
 pub fn decode_epc96_records(
   buffer : Array[Byte],
   start : Int32,
@@ -549,16 +613,34 @@ fn power10(exponent : Int32) -> Int64 {
 
 ///|
 /// Parse strict `urn:epc:tag:sgtin-96:F.C.I.S` syntax and check all fields.
-pub fn parse_sgtin_tag_uri(uri : String) -> Result[Sgtin, EpcError] {
-  let parts = uri.split(".").map(fn(part) { part.to_owned() }).collect()
+pub fn parse_sgtin_tag_uri(input : String) -> Result[Sgtin, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
+  parse_sgtin_fields(controls, uri)
+}
+
+///|
+fn parse_sgtin_fields(
+  controls : String,
+  uri : String,
+) -> Result[Sgtin, EpcError] {
   let prefix = "urn:epc:tag:sgtin-96:"
-  if parts.length() != 4 || !parts[0].has_prefix(prefix) {
+  if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
   }
-  if parts[0].length() != prefix.length() + 1 {
+  let parts = uri[prefix.length():]
+    .split(".")
+    .map(fn(part) { part.to_owned() })
+    .collect()
+  if parts.length() != 4 {
+    return Err(InvalidField("components"))
+  }
+  if parts[0].length() != 1 {
     return Err(InvalidField("filter"))
   }
-  let filter = match number(parts[0][prefix.length():].to_owned()) {
+  let filter = match number(parts[0]) {
     Some(value) => value.to_int()
     None => return Err(InvalidField("filter"))
   }
@@ -567,7 +649,7 @@ pub fn parse_sgtin_tag_uri(uri : String) -> Result[Sgtin, EpcError] {
   }
   let index = match partition_for_digits(parts[1].length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(parts[1].length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if parts[2].length() != row.item_digits {
@@ -593,6 +675,7 @@ pub fn parse_sgtin_tag_uri(uri : String) -> Result[Sgtin, EpcError] {
     return Err(InvalidField("numeric_range"))
   }
   Ok({
+    controls,
     filter,
     company_prefix: parts[1],
     item_reference: parts[2],
@@ -603,7 +686,9 @@ pub fn parse_sgtin_tag_uri(uri : String) -> Result[Sgtin, EpcError] {
 ///|
 /// Return canonical tag URI syntax while preserving the supplied decimal IDs.
 pub fn Sgtin::to_tag_uri(self : Sgtin) -> String {
-  "urn:epc:tag:sgtin-96:" +
+  "urn:epc:tag:" +
+  self.controls +
+  "sgtin-96:" +
   self.filter.to_string() +
   "." +
   self.company_prefix +
@@ -627,7 +712,16 @@ pub fn Sgtin::to_identity_uri(self : Sgtin) -> String {
 
 ///|
 /// Parse `urn:epc:tag:sscc-96:F.CompanyPrefix.SerialReference`.
-pub fn parse_sscc_tag_uri(uri : String) -> Result[Sscc, EpcError] {
+pub fn parse_sscc_tag_uri(input : String) -> Result[Sscc, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
+  parse_sscc_fields(controls, uri)
+}
+
+///|
+fn parse_sscc_fields(controls : String, uri : String) -> Result[Sscc, EpcError] {
   let prefix = "urn:epc:tag:sscc-96:"
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
@@ -637,8 +731,11 @@ pub fn parse_sscc_tag_uri(uri : String) -> Result[Sscc, EpcError] {
     .split(".")
     .map(fn(part) { part.to_owned() })
     .collect()
-  if fields.length() != 3 || fields[0].length() != 1 {
+  if fields.length() != 3 {
     return Err(InvalidField("components"))
+  }
+  if fields[0].length() != 1 {
+    return Err(InvalidField("filter"))
   }
   let filter = match number(fields[0]) {
     Some(value) => value.to_int()
@@ -649,7 +746,7 @@ pub fn parse_sscc_tag_uri(uri : String) -> Result[Sscc, EpcError] {
   }
   let index = match partition_for_digits(fields[1].length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(fields[1].length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   let expected_serial_digits = 17 - row.company_digits
@@ -667,13 +764,20 @@ pub fn parse_sscc_tag_uri(uri : String) -> Result[Sscc, EpcError] {
   if company < 0L || serial < 0L {
     return Err(InvalidField("numeric_range"))
   }
-  Ok({ filter, company_prefix: fields[1], serial_reference: fields[2], })
+  Ok({
+    controls,
+    filter,
+    company_prefix: fields[1],
+    serial_reference: fields[2],
+  })
 }
 
 ///|
 /// Render a normalized SSCC tag URI.
 pub fn Sscc::to_tag_uri(self : Sscc) -> String {
-  "urn:epc:tag:sscc-96:" +
+  "urn:epc:tag:" +
+  self.controls +
+  "sscc-96:" +
   self.filter.to_string() +
   "." +
   self.company_prefix +
@@ -753,7 +857,16 @@ pub fn parse_sgln_identity_uri(
 
 ///|
 /// Parse `urn:epc:tag:sgln-96:F.CompanyPrefix.LocationReference.Extension`.
-pub fn parse_sgln_tag_uri(uri : String) -> Result[Sgln, EpcError] {
+pub fn parse_sgln_tag_uri(input : String) -> Result[Sgln, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
+  parse_sgln_fields(controls, uri)
+}
+
+///|
+fn parse_sgln_fields(controls : String, uri : String) -> Result[Sgln, EpcError] {
   let prefix = "urn:epc:tag:sgln-96:"
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
@@ -763,8 +876,11 @@ pub fn parse_sgln_tag_uri(uri : String) -> Result[Sgln, EpcError] {
     .split(".")
     .map(fn(part) { part.to_owned() })
     .collect()
-  if fields.length() != 4 || fields[0].length() != 1 {
+  if fields.length() != 4 {
     return Err(InvalidField("components"))
+  }
+  if fields[0].length() != 1 {
+    return Err(InvalidField("filter"))
   }
   let filter = match number(fields[0]) {
     Some(value) if value <= 7L => value.to_int()
@@ -773,7 +889,7 @@ pub fn parse_sgln_tag_uri(uri : String) -> Result[Sgln, EpcError] {
   }
   let index = match partition_for_digits(fields[1].length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(fields[1].length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if fields[2].length() != 12 - row.company_digits {
@@ -796,6 +912,7 @@ pub fn parse_sgln_tag_uri(uri : String) -> Result[Sgln, EpcError] {
     return Err(InvalidField("extension"))
   }
   Ok({
+    controls,
     filter,
     company_prefix: fields[1],
     location_reference: fields[2],
@@ -806,7 +923,9 @@ pub fn parse_sgln_tag_uri(uri : String) -> Result[Sgln, EpcError] {
 ///|
 /// Render canonical SGLN-96 tag URI syntax.
 pub fn Sgln::to_tag_uri(self : Sgln) -> String {
-  "urn:epc:tag:sgln-96:" +
+  "urn:epc:tag:" +
+  self.controls +
+  "sgln-96:" +
   self.filter.to_string() +
   "." +
   self.company_prefix +
@@ -832,7 +951,7 @@ pub fn Sgln::to_identity_uri(self : Sgln) -> String {
 pub fn Sgln::encode_hex(self : Sgln) -> Result[String, EpcError] {
   let index = match partition_for_digits(self.company_prefix.length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(self.company_prefix.length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if self.filter < 0 ||
@@ -871,8 +990,9 @@ pub fn decode_sgln96(hex : String) -> Result[Sgln, EpcError] {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  if read_bits(words, 0, 8) != 50L {
-    return Err(UnsupportedScheme("header"))
+  let header = read_bits(words, 0, 8)
+  if header != 50L {
+    return Err(UnsupportedScheme(header.to_string()))
   }
   let index = read_bits(words, 11, 3).to_int()
   if index > 6 {
@@ -894,6 +1014,7 @@ pub fn decode_sgln96(hex : String) -> Result[Sgln, EpcError] {
   )
   let extension = read_bits(words, 55, 41)
   Ok({
+    controls: "",
     filter: read_bits(words, 8, 3).to_int(),
     company_prefix: padded(
       read_bits(words, 14, row.company_bits).to_string(),
@@ -910,7 +1031,16 @@ pub fn decode_sgln96(hex : String) -> Result[Sgln, EpcError] {
 
 ///|
 /// Parse a numeric `urn:epc:tag:grai-96:F.CompanyPrefix.AssetType.Serial` URI.
-pub fn parse_grai_tag_uri(uri : String) -> Result[Grai, EpcError] {
+pub fn parse_grai_tag_uri(input : String) -> Result[Grai, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
+  parse_grai_fields(controls, uri)
+}
+
+///|
+fn parse_grai_fields(controls : String, uri : String) -> Result[Grai, EpcError] {
   let prefix = "urn:epc:tag:grai-96:"
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
@@ -920,8 +1050,11 @@ pub fn parse_grai_tag_uri(uri : String) -> Result[Grai, EpcError] {
     .split(".")
     .map(fn(part) { part.to_owned() })
     .collect()
-  if fields.length() != 4 || fields[0].length() != 1 {
+  if fields.length() != 4 {
     return Err(InvalidField("components"))
+  }
+  if fields[0].length() != 1 {
+    return Err(InvalidField("filter"))
   }
   let filter = match number(fields[0]) {
     Some(value) if value <= 7L => value.to_int()
@@ -930,7 +1063,7 @@ pub fn parse_grai_tag_uri(uri : String) -> Result[Grai, EpcError] {
   }
   let index = match partition_for_digits(fields[1].length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(fields[1].length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if fields[2].length() != 12 - row.company_digits {
@@ -953,6 +1086,7 @@ pub fn parse_grai_tag_uri(uri : String) -> Result[Grai, EpcError] {
     return Err(InvalidField("serial"))
   }
   Ok({
+    controls,
     filter,
     company_prefix: fields[1],
     asset_type: fields[2],
@@ -996,7 +1130,9 @@ pub fn parse_grai_identity_uri(
 ///|
 /// Render canonical GRAI-96 tag URI syntax.
 pub fn Grai::to_tag_uri(self : Grai) -> String {
-  "urn:epc:tag:grai-96:" +
+  "urn:epc:tag:" +
+  self.controls +
+  "grai-96:" +
   self.filter.to_string() +
   "." +
   self.company_prefix +
@@ -1022,7 +1158,7 @@ pub fn Grai::to_identity_uri(self : Grai) -> String {
 pub fn Grai::encode_hex(self : Grai) -> Result[String, EpcError] {
   let index = match partition_for_digits(self.company_prefix.length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(self.company_prefix.length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if self.filter < 0 ||
@@ -1061,8 +1197,9 @@ pub fn decode_grai96(hex : String) -> Result[Grai, EpcError] {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  if read_bits(words, 0, 8) != 51L {
-    return Err(UnsupportedScheme("header"))
+  let header = read_bits(words, 0, 8)
+  if header != 51L {
+    return Err(UnsupportedScheme(header.to_string()))
   }
   let index = read_bits(words, 11, 3).to_int()
   if index > 6 {
@@ -1077,6 +1214,7 @@ pub fn decode_grai96(hex : String) -> Result[Grai, EpcError] {
     return Err(InvalidField("asset_type"))
   }
   Ok({
+    controls: "",
     filter: read_bits(words, 8, 3).to_int(),
     company_prefix: padded(
       read_bits(words, 14, row.company_bits).to_string(),
@@ -1096,7 +1234,16 @@ pub fn decode_grai96(hex : String) -> Result[Grai, EpcError] {
 
 ///|
 /// Parse a numeric `urn:epc:tag:giai-96:F.CompanyPrefix.AssetReference` URI.
-pub fn parse_giai_tag_uri(uri : String) -> Result[Giai, EpcError] {
+pub fn parse_giai_tag_uri(input : String) -> Result[Giai, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
+  parse_giai_fields(controls, uri)
+}
+
+///|
+fn parse_giai_fields(controls : String, uri : String) -> Result[Giai, EpcError] {
   let prefix = "urn:epc:tag:giai-96:"
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
@@ -1106,8 +1253,11 @@ pub fn parse_giai_tag_uri(uri : String) -> Result[Giai, EpcError] {
     .split(".")
     .map(fn(part) { part.to_owned() })
     .collect()
-  if fields.length() != 3 || fields[0].length() != 1 {
+  if fields.length() != 3 {
     return Err(InvalidField("components"))
+  }
+  if fields[0].length() != 1 {
+    return Err(InvalidField("filter"))
   }
   let filter = match number(fields[0]) {
     Some(value) if value <= 7L => value.to_int()
@@ -1116,7 +1266,7 @@ pub fn parse_giai_tag_uri(uri : String) -> Result[Giai, EpcError] {
   }
   let index = match partition_for_digits(fields[1].length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(fields[1].length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if fields[2].length() == 0 ||
@@ -1132,7 +1282,12 @@ pub fn parse_giai_tag_uri(uri : String) -> Result[Giai, EpcError] {
     Some(value) if value < 1L << (82 - row.company_bits) => ()
     _ => return Err(InvalidField("asset_reference"))
   }
-  Ok({ filter, company_prefix: fields[1], asset_reference: fields[2], })
+  Ok({
+    controls,
+    filter,
+    company_prefix: fields[1],
+    asset_reference: fields[2],
+  })
 }
 
 ///|
@@ -1169,7 +1324,9 @@ pub fn parse_giai_identity_uri(
 ///|
 /// Render canonical GIAI-96 tag URI syntax.
 pub fn Giai::to_tag_uri(self : Giai) -> String {
-  "urn:epc:tag:giai-96:" +
+  "urn:epc:tag:" +
+  self.controls +
+  "giai-96:" +
   self.filter.to_string() +
   "." +
   self.company_prefix +
@@ -1188,7 +1345,7 @@ pub fn Giai::to_identity_uri(self : Giai) -> String {
 pub fn Giai::encode_hex(self : Giai) -> Result[String, EpcError] {
   let index = match partition_for_digits(self.company_prefix.length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(self.company_prefix.length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if self.filter < 0 ||
@@ -1222,8 +1379,9 @@ pub fn decode_giai96(hex : String) -> Result[Giai, EpcError] {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  if read_bits(words, 0, 8) != 52L {
-    return Err(UnsupportedScheme("header"))
+  let header = read_bits(words, 0, 8)
+  if header != 52L {
+    return Err(UnsupportedScheme(header.to_string()))
   }
   let index = read_bits(words, 11, 3).to_int()
   if index > 6 {
@@ -1234,6 +1392,7 @@ pub fn decode_giai96(hex : String) -> Result[Giai, EpcError] {
     return Err(InvalidField("company_prefix"))
   }
   Ok({
+    controls: "",
     filter: read_bits(words, 8, 3).to_int(),
     company_prefix: padded(
       read_bits(words, 14, row.company_bits).to_string(),
@@ -1249,7 +1408,16 @@ pub fn decode_giai96(hex : String) -> Result[Giai, EpcError] {
 
 ///|
 /// Parse a numeric `urn:epc:tag:gdti-96:F.CompanyPrefix.DocumentType.Serial` URI.
-pub fn parse_gdti_tag_uri(uri : String) -> Result[Gdti, EpcError] {
+pub fn parse_gdti_tag_uri(input : String) -> Result[Gdti, EpcError] {
+  let (controls, uri) = match split_tag_controls(input) {
+    Ok(parts) => parts
+    Err(error) => return Err(error)
+  }
+  parse_gdti_fields(controls, uri)
+}
+
+///|
+fn parse_gdti_fields(controls : String, uri : String) -> Result[Gdti, EpcError] {
   let prefix = "urn:epc:tag:gdti-96:"
   if !uri.has_prefix(prefix) {
     return Err(InvalidPrefix)
@@ -1259,8 +1427,11 @@ pub fn parse_gdti_tag_uri(uri : String) -> Result[Gdti, EpcError] {
     .split(".")
     .map(fn(part) { part.to_owned() })
     .collect()
-  if fields.length() != 4 || fields[0].length() != 1 {
+  if fields.length() != 4 {
     return Err(InvalidField("components"))
+  }
+  if fields[0].length() != 1 {
+    return Err(InvalidField("filter"))
   }
   let filter = match number(fields[0]) {
     Some(value) if value <= 7L => value.to_int()
@@ -1269,7 +1440,7 @@ pub fn parse_gdti_tag_uri(uri : String) -> Result[Gdti, EpcError] {
   }
   let index = match partition_for_digits(fields[1].length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(fields[1].length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if fields[2].length() != 12 - row.company_digits {
@@ -1292,6 +1463,7 @@ pub fn parse_gdti_tag_uri(uri : String) -> Result[Gdti, EpcError] {
     return Err(InvalidField("serial"))
   }
   Ok({
+    controls,
     filter,
     company_prefix: fields[1],
     document_type: fields[2],
@@ -1335,7 +1507,9 @@ pub fn parse_gdti_identity_uri(
 ///|
 /// Render canonical GDTI-96 tag URI syntax.
 pub fn Gdti::to_tag_uri(self : Gdti) -> String {
-  "urn:epc:tag:gdti-96:" +
+  "urn:epc:tag:" +
+  self.controls +
+  "gdti-96:" +
   self.filter.to_string() +
   "." +
   self.company_prefix +
@@ -1361,7 +1535,7 @@ pub fn Gdti::to_identity_uri(self : Gdti) -> String {
 pub fn Gdti::encode_hex(self : Gdti) -> Result[String, EpcError] {
   let index = match partition_for_digits(self.company_prefix.length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(self.company_prefix.length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if self.filter < 0 ||
@@ -1400,8 +1574,9 @@ pub fn decode_gdti96(hex : String) -> Result[Gdti, EpcError] {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  if read_bits(words, 0, 8) != 44L {
-    return Err(UnsupportedScheme("header"))
+  let header = read_bits(words, 0, 8)
+  if header != 44L {
+    return Err(UnsupportedScheme(header.to_string()))
   }
   let index = read_bits(words, 11, 3).to_int()
   if index > 6 {
@@ -1416,6 +1591,7 @@ pub fn decode_gdti96(hex : String) -> Result[Gdti, EpcError] {
     return Err(InvalidField("document_type"))
   }
   Ok({
+    controls: "",
     filter: read_bits(words, 8, 3).to_int(),
     company_prefix: padded(
       read_bits(words, 14, row.company_bits).to_string(),
@@ -1438,7 +1614,7 @@ pub fn decode_gdti96(hex : String) -> Result[Gdti, EpcError] {
 pub fn Sscc::encode_hex(self : Sscc) -> Result[String, EpcError] {
   let index = match partition_for_digits(self.company_prefix.length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(self.company_prefix.length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   if self.filter < 0 ||
@@ -1470,8 +1646,9 @@ pub fn decode_sscc96(hex : String) -> Result[Sscc, EpcError] {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  if read_bits(words, 0, 8) != 49L {
-    return Err(UnsupportedScheme("header"))
+  let header = read_bits(words, 0, 8)
+  if header != 49L {
+    return Err(UnsupportedScheme(header.to_string()))
   }
   // TDS 2.3.0 Table 14-8 fixes the final 24 bits to zero;
   // section 14.4 step 5 rejects a mismatched literal coding segment.
@@ -1492,6 +1669,7 @@ pub fn decode_sscc96(hex : String) -> Result[Sscc, EpcError] {
     return Err(InvalidField("serial_reference"))
   }
   Ok({
+    controls: "",
     filter,
     company_prefix: padded(
       read_bits(words, 14, row.company_bits).to_string(),
@@ -1609,7 +1787,7 @@ fn hex_words(words : Array[Int32]) -> String {
 pub fn Sgtin::encode_hex(self : Sgtin) -> Result[String, EpcError] {
   let index = match partition_for_digits(self.company_prefix.length()) {
     Some(value) => value
-    None => return Err(InvalidPartition(self.company_prefix.length()))
+    None => return Err(InvalidField("company_prefix_length"))
   }
   let row = partitions[index]
   let company = match number(self.company_prefix) {
@@ -1654,8 +1832,9 @@ pub fn decode_sgtin96(hex : String) -> Result[Sgtin, EpcError] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  if read_bits(words, 0, 8) != 48L {
-    return Err(UnsupportedScheme("header"))
+  let header = read_bits(words, 0, 8)
+  if header != 48L {
+    return Err(UnsupportedScheme(header.to_string()))
   }
   let filter = read_bits(words, 8, 3).to_int()
   let index = read_bits(words, 11, 3).to_int()
@@ -1674,6 +1853,7 @@ pub fn decode_sgtin96(hex : String) -> Result[Sgtin, EpcError] {
   let item = read_bits(words, 14 + row.company_bits, row.item_bits).to_string()
   let serial = read_bits(words, 58, 38).to_string()
   Ok({
+    controls: "",
     filter,
     company_prefix: padded(company, row.company_digits),
     item_reference: padded(item, row.item_digits),

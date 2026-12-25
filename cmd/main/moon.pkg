@@ -3,4 +3,13 @@ import {
   "Shai1213/moonepc",
 }
 
+#cfg(target="native")
+import {
+  "moonbitlang/core/encoding/utf8",
+}
+
 pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "stderr.c" ],
+)

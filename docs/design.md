@@ -8,13 +8,19 @@ The first 8 bits select a scheme header, the next 3 bits carry the tag filter, a
 
 Text parsing validates decimal syntax, partition widths, filter range and field capacity before constructing a value. Decoding performs the inverse checks, including rejecting bit patterns whose values cannot be represented by the row's decimal field width. This prevents a byte sequence from being accepted and then rendered as an invalid EPC URI.
 
-Pure-identity URIs omit the physical tag filter. MoonEPC therefore requires the caller to supply it when parsing an identity URI and preserves it explicitly in `Epc96Identity` when converting a tag value for storage.
+The typed and generic parsers share one control-field validator. `to_tag_uri()` retains explicit controls including zeros. They are URI metadata, not part of the EPC payload. A binary decode cannot recover them. Keep the tag URI for persistence; `Epc96Identity` retains the original immutable tag in memory.
+
+Pure-identity URIs omit controls and the physical tag filter. MoonEPC therefore requires the caller to supply it when parsing an identity URI and preserves it explicitly in `Epc96Identity` when converting a tag value for storage.
 
 ## Buffer integration
 
 The byte API uses exactly 12 bytes per tag. `decode_epc96_bytes_at` and `encode_epc96_bytes_into` accept an offset into a caller-owned buffer and validate the full range before reading or writing. Fixed-stride record helpers accept a stride and EPC offset; decoding reports each row independently so a malformed row does not discard later rows. These APIs describe an EPC memory field only, not a reader protocol frame, checksum or air-interface message.
 
-For row `i`, the EPC field begins at `start + i * stride + record_offset`. Missing or partial fields report `InvalidByteOffset` with that logical address, not the end of the buffer. An address above `Int32` maximum reports `InvalidField("record_offset_overflow")` for that row. Later rows are never redirected to an earlier byte range.
+The call requires `0 <= start <= buffer.length()`, nonnegative count, `stride >= 12` and `0 <= record_offset <= stride - 12`. An invalid start or layout is an outer error, including at zero count. For row `i`, the EPC field begins at `start + i * stride + record_offset`. Missing or partial fields report `InvalidByteOffset` with that logical address, not the end of the buffer. An address above `Int32` maximum reports `InvalidField("record_offset_overflow")` for that row. Later rows are never redirected to an earlier byte range.
+
+## CLI output
+
+Successful commands, help and version write to stdout. Failures write diagnostics to stderr and exit with status 1. The CLI uses moonrun stream 2 on WebAssembly, Node stderr with deferred exit, and an original C stdio adapter with UTF-8 bytes on native. The codec itself is independent of those host interfaces.
 
 ## Verification boundary
 

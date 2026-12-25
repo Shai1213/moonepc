@@ -8,6 +8,12 @@
 
 TDS 2.3.0 新增的 “++” schemes、其他 EPC schemes/编码长度、TDS 中与本库 API 无关的 EPC/UII 内存组织及额外 AIDC 数据均不在本项目目标中。GS1 Digital Link、AI/条码、EPCIS、空口协议/CRC 和硬件读写器也不支持。对应范围说明见 [TDS](https://ref.gs1.org/standards/tds/2.3.0/) 与 [TDT 2.2.0](https://ref.gs1.org/standards/tdt/2.2.0/)。
 
+## Tag 控制字段（当前源码）
+
+按 §12.2.2 表 12-1、§12.4 与 `HexComponent`，六种 tag URI 支持按序且不重复的 `[att=xHH]`、`[umi=0]` 或 `[umi=1]`、`[xpc=xHHHH]`，控制区与 scheme 用冒号隔开。`H` 仅为 `0–9` 或 `A–F`，与可以大小写混用的独立 EPC hex 参数不同。另按 §15.2.4 接收带第二字的 `[xpc=xHHHHHHHH]`，此时首字最高位须置位。校验范围是 URI 结构，不推断硬件状态。
+
+控制字段不属于 96 位 EPC 数据区。只保留位串或纯身份文本时无法复原；要往返完整文本，应保留 tag URI。`to_identity_uri()` 按 §12.3.3 去除控制字段和 filter，`to_identity()` 在进程内另外保留原标签。下面的 1008 条外部对照不含控制字段，这部分由另设回归测试验证。
+
 ## 六种编码的覆盖矩阵
 
 | Scheme | 已实现的输入/输出 | 独立规范向量 | 固定 TDT 编码一致 | 固定 TDT 解码一致 |
@@ -21,9 +27,9 @@ TDS 2.3.0 新增的 “++” schemes、其他 EPC schemes/编码长度、TDS 中
 
 ### 独立预期及边界回归
 
-`scripts/generate_tds_vectors.py` 是独立 Python 大整数 oracle，手工转录六种规范位布局和分区宽度，不读取、不导入、不调用 MoonEPC。固定输出为 `tds_vectors_test.mbt`：1008 条正向样本（6 × 7 partitions × 8 filters × 3 配置：零值、最大值、非对称值），同时核验 typed/generic URI、hex、bytes、bits、identity+显式 filter。GIAI 样本包含超出 JavaScript 安全整数范围的数值。另有 83 条非法二进制（含十进制容量溢出和 partition 7）及 448 条非法数字/filter URI。执行 `python3 scripts/generate_tds_vectors.py --check` 检查固定数据完整性，再运行四目标测试；重新生成后应执行 `moon fmt`。
+`scripts/generate_tds_vectors.py` 是独立 Python 大整数 oracle，手工转录六种规范位布局和分区宽度，不读取、不导入、不调用 MoonEPC。固定输出为 `tds_vectors_test.mbt`：1008 条正向样本（6 × 7 partitions × 8 filters × 3 配置：零值、最大值、非对称值），同时核验 typed/generic URI、hex、bytes、bits、identity+显式 filter。GIAI 样本包含超出 JavaScript 安全整数范围的数值。另有 83 条非法二进制（含十进制容量溢出和 partition 7）及 448 条非法数字/filter URI。检查脚本在普通模式与 `python3 -O` 下均显式校验数据。执行 `python3 scripts/generate_tds_vectors.py --check` 检查固定数据完整性，再运行四目标测试；重新生成后应执行 `moon fmt`。
 
-`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 52 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 52/52。固定工具链为 `1.0.0-rc2+ca74ebe6d`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
+`review_regression_test.mbt` 另外验证 SSCC 每一个保留位、partition 0 空字段规则、250 个不支持的 header、异常长度，以及写入/offset/stride 失败时缓冲区不变。当前共 58 个 MoonBit 测试，在 wasm、wasm-gc、js、Linux native 各通过 58/58。固定工具链为 `1.0.0-rc3+59b6157b9`；Linux native 使用 GCC，Windows native 未验证。这是有限的规范与边界证据，不是所有输入值的穷举或 GS1 认证。
 
 ### 固定官方参考实现及真实差异
 
@@ -67,9 +73,11 @@ moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 
 表中六个代表性向量用于快速复现；结合上面的独立向量、错误路径和差异分析作为范围内证据，不单独证明完整标准符合性或官方认证。
 
+对照脚本对差异逐条核对，不按方案或位宽整类放行。空字段仅允许对应位置改写成 `0`，编码必须相同；大整数须符合该字段的 Number 舍入和参考编码的末尾补位，不能改动其他字段。可离线运行 `node scripts/test_reference.cjs` 和 `python3 -O scripts/test_verification.py` 验证负对照。
+
 ## 来源与分发
 
 - **本项目**：MoonBit 库、CLI、配套脚本和自生成测试按 [Apache-2.0](../LICENSE) 发布。再分发时附许可证，保留适用的版权、专利、商标和署名声明，对修改过的文件作显著说明；有相关 NOTICE 时按许可保留适用内容。此许可不替第三方资料授权。
 - **规范与样本**：[TDS 2.3.0](https://ref.gs1.org/standards/tds/2.3.0/) 和 [TDT 2.2.0](https://ref.gs1.org/standards/tdt/2.2.0/) 为 GS1 AISBL 的规范资料。分区数值按 TDS §§14.3、14.4 的字段表手工录入，[向量生成器](../scripts/generate_tds_vectors.py) 列出表号并用大整数计算预期值。包内没有标准原文。文档版权和实施标准可能涉及的其他权利应按 GS1 的条款、免责声明及 IP Policy 分别核实。
 - **可选对照工具**：[gs1/TDT 固定版本](https://github.com/gs1/TDT/tree/a655cc35bff6bad4f60b41c4d40d324e4caaef77) 的转换器代码采用 Apache-2.0。[比较脚本](../scripts/compare_gs1_reference.py) 校验外部 JS 与 JSON ZIP 的摘要，在临时目录运行对照；它们不是库的运行时依赖，也不随源码包分发。不能由工具许可推定标准数据的再分发授权。
-- **构建依赖**：工具链提供 `moonbitlang/core`（`1.0.0-rc2+ca74ebe6d`），包括 CLI 引用的 `core/env`。标准库采用 Apache-2.0 并附第三方 NOTICE。此处发布源码，不内置标准库；另行分发可执行文件时应检查实际包含的组件并附相应许可和适用声明。
+- **构建依赖**：工具链提供 `moonbitlang/core`（`1.0.0-rc3+59b6157b9`），包括 CLI 引用的 `core/env` 和 native 诊断使用的 `core/encoding/utf8`。`cmd/main/stderr.c` 是本项目编写的标准错误流适配，按项目许可分发，未复制第三方 C 代码。标准库采用 Apache-2.0 并附第三方 NOTICE。此处发布源码，不内置标准库；另行分发可执行文件时应检查实际包含的组件并附相应许可和适用声明。

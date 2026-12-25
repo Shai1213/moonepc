@@ -12,7 +12,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     env:
-      MOONBIT_INSTALL_VERSION: "1.0.0-rc2+ca74ebe6d"
+      MOONBIT_INSTALL_VERSION: "1.0.0-rc3+59b6157b9"
     steps:
       - uses: actions/checkout@v5
       - name: Install MoonBit
@@ -23,13 +23,15 @@ jobs:
         run: |
           moon version --all
           moonc -v 2>&1 | grep -F "v${MOONBIT_INSTALL_VERSION} "
-          moon version 2>&1 | grep -F '0.1.20261207 '
+          moon version 2>&1 | grep -F '0.1.20261218 '
       - name: Check format, public interface and independent fixture data
         run: |
           moon fmt --check
           moon info
           git -c core.fileMode=false diff --exit-code -- '*.mbti'
           python3 scripts/generate_tds_vectors.py --check
+          python3 -O scripts/test_verification.py
+          node scripts/test_reference.cjs
       - name: Build all targets
         run: moon build --target all --deny-warn
       - name: Check all targets
@@ -41,19 +43,19 @@ jobs:
           moon test --target js --deny-warn
           moon test --target native --deny-warn
           test "$(moon run --target native cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
-          test "$(moon run --target native cmd/main -- --version)" = "0.1.3"
+          test "$(moon run --target native cmd/main -- --version)" = "0.1.4"
           native_help="$(moon run --target native cmd/main -- --help)"
           printf '%s\n' "$native_help" | grep -Fx '  moonepc --help'
       - name: Run CLI smoke tests
         run: |
-          test "$(moon run --target wasm cmd/main -- --version)" = "0.1.3"
-          test "$(moon run --target wasm cmd/main -- -V)" = "0.1.3"
+          test "$(moon run --target wasm cmd/main -- --version)" = "0.1.4"
+          test "$(moon run --target wasm cmd/main -- -V)" = "0.1.4"
           help="$(moon run --target wasm cmd/main -- --help)"
           printf '%s\n' "$help" | grep -Fx '  moonepc --help'
           printf '%s\n' "$help" | grep -Fx '  moonepc --version'
           short_help="$(moon run --target wasm cmd/main -- -h)"
           printf '%s\n' "$short_help" | grep -Fx '  moonepc --help'
-          test "$(moon run --target native cmd/main -- --version)" = "0.1.3"
+          test "$(moon run --target native cmd/main -- --version)" = "0.1.4"
           test "$(moon run --target wasm cmd/main -- sgtin-encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)" = "3074257bf7194e4000001a85"
           test "$(moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
           test "$(moon run --target wasm cmd/main -- sscc-encode urn:epc:tag:sscc-96:0.123456789012.12345)" = "310072fa6468503039000000"
@@ -129,7 +131,7 @@ jobs:
       - name: Check CLI argument contract across runtimes
         run: |
           for target in wasm wasm-gc js native; do
-            test "$(moon run --target "$target" cmd/main -- --version)" = "0.1.3"
+            test "$(moon run --target "$target" cmd/main -- --version)" = "0.1.4"
             moon run --target "$target" cmd/main -- --help | grep -Fx 'Usage:'
             test "$(moon run --target "$target" cmd/main -- encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)" = "3074257bf7194e4000001a85"
             test "$(moon run --target "$target" cmd/main -- decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
@@ -147,4 +149,17 @@ jobs:
             done
             if output="$(moon run --target "$target" cmd/main -- decode ff0000000000000000000000 2>&1)"; then exit 1; fi
             test "$output" = 'error: unsupported EPC header: 255'
+          done
+      - name: Separate payloads from diagnostics
+        run: |
+          python3 scripts/test_cli_streams.py
+          for target in wasm wasm-gc js native; do
+            test "$(moon run --target "$target" cmd/main -- encode 'urn:epc:tag:[umi=1]:sgtin-96:3.0614141.812345.6789')" = '3074257bf7194e4000001a85'
+            if moon run --target "$target" cmd/main -- sgtin-decode 310072fa6468503039000000 >out.txt 2>err.txt; then exit 1; fi
+            test ! -s out.txt
+            grep -Fx 'error: unsupported EPC header: 49' err.txt
+            if moon run --target "$target" cmd/main -- >out.txt 2>err.txt; then exit 1; fi
+            test ! -s out.txt
+            grep -Fx 'Usage:' err.txt
+            grep -Fx 'error: expected a command and input' err.txt
           done

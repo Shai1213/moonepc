@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+- Preserve validated tag controls in URI conversions, separate from the EPC payload.
+- Distinguish malformed components, company prefix lengths, binary partitions and actual header numbers.
+- Keep failed CLI diagnostics on stderr, including Unicode and long piped messages.
+- Verify fixtures under optimized Python and classify exact pinned TDT differences, not whole ranges.
+- Pin MoonBit 1.0.0-rc3+59b6157b9 for local checks and CI.
+
 ## 0.1.3
 
 - Fix the reproducible GS1 comparison download path under `demo/` without changing the pinned revision or checksums.

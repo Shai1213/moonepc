@@ -48,7 +48,8 @@ def make_vector(scheme, partition, filt, variant):
     if tail_width:
         segments.append((tail, tail_width))
     bit_string = ''.join(format(n, f'0{width}b') for n, width in segments)
-    assert len(bit_string) == 96
+    if len(bit_string) != 96:
+        raise ValueError('Expected 96 bits in a positive vector')
     hex_value = format(int(bit_string, 2), '024x')
     return uri, hex_value
 
@@ -58,12 +59,14 @@ def invalid_binary_vectors(scheme):
     cases = []
     for partition, (cp_width, cp_digits) in enumerate(CP):
         for company, other in [(10**cp_digits, 0)] + ([] if digits is None else [(0, 10**digits[partition])]):
-            assert company < 1 << cp_width and other < 1 << widths[partition]
+            if not (company < 1 << cp_width and other < 1 << widths[partition]):
+                raise ValueError('Negative vector overflows its binary fields')
             parts = [(header, 8), (0, 3), (partition, 3), (company, cp_width), (other, widths[partition])]
             if tail_width:
                 parts.append((0, tail_width))
             bits = ''.join(format(n, f'0{width}b') for n, width in parts)
-            assert len(bits) == 96
+            if len(bits) != 96:
+                raise ValueError('Expected 96 bits in a negative vector')
             cases.append((format(int(bits, 2), '024x'), bits))
     # 111 is not a valid partition for any supported scheme.
     bits = format(header, '08b') + '000111' + '0' * 82
@@ -132,11 +135,15 @@ if __name__ == '__main__':
         # moon fmt may reflow tuples; compare all fixture data in order, not layout.
         pair = re.compile(r'\(\s*"(urn:epc:tag:[^"]+)"\s*,\s*"([0-9a-f]{24})"\s*,?\s*\)')
         wanted = pair.findall(expected)
-        actual = pair.findall(target.read_text(encoding='utf-8'))
-        assert len(wanted) == 1008 and len(set(wanted)) == 1008
-        assert actual == wanted, 'Regenerate normative vector data'
+        fixture = target.read_text(encoding='utf-8')
+        actual = pair.findall(fixture)
+        if not (len(wanted) == 1008 and len(set(wanted)) == 1008):
+            raise ValueError('Expected 1008 distinct generated pairs')
+        if actual != wanted:
+            raise ValueError('Regenerate normative vector data')
         tokens = re.compile(r'"(?:urn:epc:tag:[^"]*|[01]{96}|[0-9a-f]{24})"')
-        assert tokens.findall(target.read_text(encoding='utf-8')) == tokens.findall(expected), 'Regenerate negative fixture data' 
+        if tokens.findall(fixture) != tokens.findall(expected):
+            raise ValueError('Regenerate negative fixture data')
         print('1008 independent synthetic TDS vector data pairs verified in order')
     else:
         with target.open('w', encoding='utf-8', newline='\n') as output:
