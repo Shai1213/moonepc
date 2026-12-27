@@ -27,6 +27,13 @@ class VerificationTest(unittest.TestCase):
                 'negative': changed,
                 'commented': fixture.replace('("urn:epc:tag:', '// ("urn:epc:tag:', 1),
                 'assertion': fixture.replace('assert_eq(value.encode_hex().unwrap(), expected)', '', 1),
+                'missing byte order check': fixture.replace('assert_eq(bytes, expected_bytes)', '', 1),
+                'missing bit order check': fixture.replace('assert_eq(bits, expected_bits)', '', 1),
+                'dependent oracle': fixture.replace('tds_expected_binary(expected)',
+                                                    'tds_expected_binary(value.encode_hex().unwrap())', 1),
+                'swapped nibbles': fixture.replace('16 * nibbles[2 * i] + nibbles[2 * i + 1]',
+                                                   '16 * nibbles[2 * i + 1] + nibbles[2 * i]', 1),
+                'reversed bit order': fixture.replace('[8, 4, 2, 1]', '[1, 2, 4, 8]', 1),
                 'wrong decoder': fixture.replace('decode_sgtin96', 'decode_sscc96', 1),
             }
             for flags in ([], ['-O']):

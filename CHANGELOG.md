@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- Check all 1008 positive vectors across six schemes against the 12 network-order bytes and 96 MSB-first bits derived from independent hex expectations. Keep the round trips to test decoding as well.
+- Add a hand-checked vector covering all 16 hex digits and regression checks for removed assertions or reversed bit order. The public API and wire format are unchanged.
+
 ## 0.1.5
 
 - Prevent overflow in bit-length diagnostics for oversized byte arrays and hex strings.

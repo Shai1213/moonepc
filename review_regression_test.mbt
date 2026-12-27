@@ -1,4 +1,20 @@
 ///|
+test "TDS oracle preserves nibble order and leading zeros for every hex digit" {
+  // Deliberately not an EPC header: this check must not need a working codec.
+  let (bytes, bits) = tds_expected_binary("0123456789abcdef0080f10e")
+  let expected : Array[Byte] = [
+    0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x00, 0x80, 0xf1, 0x0e,
+  ]
+  assert_eq(bytes, expected)
+  assert_eq(
+    bits,
+    "00000001001000110100010101100111" +
+    "10001001101010111100110111101111" +
+    "00000000100000001111000100001110",
+  )
+}
+
+///|
 test "SSCC rejects every nonzero reserved bit through public binary entrances" {
   let good = @moonepc.parse_epc96_tag_uri(
     "urn:epc:tag:sscc-96:0.123456789012.12345",

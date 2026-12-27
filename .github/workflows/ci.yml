@@ -45,19 +45,19 @@ jobs:
           moon test --target js --deny-warn
           moon test --target native --deny-warn
           test "$(moon run --target native cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
-          test "$(moon run --target native cmd/main -- --version)" = "0.1.5"
+          test "$(moon run --target native cmd/main -- --version)" = "0.1.6"
           native_help="$(moon run --target native cmd/main -- --help)"
           printf '%s\n' "$native_help" | grep -Fx '  moonepc --help'
       - name: Run CLI smoke tests
         run: |
-          test "$(moon run --target wasm cmd/main -- --version)" = "0.1.5"
-          test "$(moon run --target wasm cmd/main -- -V)" = "0.1.5"
+          test "$(moon run --target wasm cmd/main -- --version)" = "0.1.6"
+          test "$(moon run --target wasm cmd/main -- -V)" = "0.1.6"
           help="$(moon run --target wasm cmd/main -- --help)"
           printf '%s\n' "$help" | grep -Fx '  moonepc --help'
           printf '%s\n' "$help" | grep -Fx '  moonepc --version'
           short_help="$(moon run --target wasm cmd/main -- -h)"
           printf '%s\n' "$short_help" | grep -Fx '  moonepc --help'
-          test "$(moon run --target native cmd/main -- --version)" = "0.1.5"
+          test "$(moon run --target native cmd/main -- --version)" = "0.1.6"
           test "$(moon run --target wasm cmd/main -- sgtin-encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)" = "3074257bf7194e4000001a85"
           test "$(moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
           test "$(moon run --target wasm cmd/main -- sscc-encode urn:epc:tag:sscc-96:0.123456789012.12345)" = "310072fa6468503039000000"
@@ -82,7 +82,7 @@ jobs:
           printf '%s\n' "$inspect" | grep -Fx 'tag_uri=urn:epc:tag:sgtin-96:3.0614141.812345.6789'
           test "$(moon run --target wasm cmd/main -- identity-encode 3 urn:epc:id:gdti:0614141.12345.6789)" = "2c74257bf460720000001a85"
           bits="$(moon run --target wasm cmd/main -- bits-encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)"
-          test "${#bits}" -eq 96
+          test "$bits" = "001100000111010000100101011110111111011100011001010011100100000000000000000000000001101010000101"
           test "$(moon run --target wasm cmd/main -- bits-decode "$bits")" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"
           if moon run --target wasm cmd/main -- bits-decode "01x"; then
             echo "invalid EPC bit string unexpectedly succeeded" >&2
@@ -133,7 +133,7 @@ jobs:
       - name: Check CLI argument contract across runtimes
         run: |
           for target in wasm wasm-gc js native; do
-            test "$(moon run --target "$target" cmd/main -- --version)" = "0.1.5"
+            test "$(moon run --target "$target" cmd/main -- --version)" = "0.1.6"
             moon run --target "$target" cmd/main -- --help | grep -Fx 'Usage:'
             test "$(moon run --target "$target" cmd/main -- encode urn:epc:tag:sgtin-96:3.0614141.812345.6789)" = "3074257bf7194e4000001a85"
             test "$(moon run --target "$target" cmd/main -- decode 3074257bf7194e4000001a85)" = "urn:epc:tag:sgtin-96:3.0614141.812345.6789"

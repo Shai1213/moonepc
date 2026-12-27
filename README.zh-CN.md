@@ -4,17 +4,17 @@ MoonEPC 提供 GS1 EPC 标识与 RFID tag-memory 编解码库和命令行工具�
 
 当前支持 SGTIN-96、SSCC-96、SGLN-96、GRAI-96、数字型 GIAI-96 与 GDTI-96。项目不实现通用 GS1 Application Identifier/条码解析、GS1 Digital Link、EPCIS 事件、RFID 空口帧或 CRC、硬件读写器驱动，也不声称覆盖完整 GS1 Tag Data Standard / Tag Data Translation。
 
-主文档：[README.md](README.md)。 设计说明：[docs/design.md](docs/design.md)；GS1 规范版本、六种编码符合性范围和代表性向量：[docs/gs1-tds-2.3-conformance.md](docs/gs1-tds-2.3-conformance.md)；版本记录：[CHANGELOG.md](CHANGELOG.md)。
+[English](README.md) · [设计说明](docs/design.md) · [符合性范围与代表性向量](docs/gs1-tds-2.3-conformance.md) · [版本记录](CHANGELOG.md)
 
 ## 安装
 
-MoonBit 编译器固定为 `1.0.0-rc3+59b6157b9`（CLI `0.1.20261218`）。已验证 `wasm`、`wasm-gc`、`js`、Linux `native`；JS 使用 Node.js，Linux native 使用 GCC。Windows native 需要 MSVC，本轮未验证。发布状态应以 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc@0.1.5/) 为准；模块坐标为 `Shai1213/moonepc@0.1.5`。
+MoonBit 编译器固定为 `1.0.0-rc3+59b6157b9`（CLI `0.1.20261218`）。CI 目标为 `wasm`、`wasm-gc`、`js`（Node.js）和 Linux `native`（GCC）。Windows native 未验证。
 
-在消费者项目的 `moon.mod` 中添加精确版本依赖：
+当前源码版本为 `0.1.6`。请先在 [MoonCakes 模块页](https://mooncakes.io/docs/Shai1213/moonepc/) 确认该版本可用，再在消费者项目的 `moon.mod` 中添加精确版本依赖：
 
 ```moonbit
 import {
-  "Shai1213/moonepc@0.1.5",
+  "Shai1213/moonepc@0.1.6",
 }
 ```
 
@@ -90,7 +90,7 @@ assert_eq(decoded.to_tag_uri(), epc.to_tag_uri())
 
 身份 URI 与 tag URI 有意分开：`parse_epc96_identity_uri` 和各 scheme 的 identity parser 要求显式传入 filter，避免从不含 filter 的身份标识中推断标签用途。
 
-### 0.1.5 的输入与输出约定
+### 0.1.6 的输入与输出约定
 
 hex 和 bytes 长度错误以位数报告；位数超过 Int32 上限时返回 `InvalidField("bit_length_overflow")`，不会回绕为负数。
 
@@ -124,9 +124,11 @@ moon test --target native --deny-warn
 moon run --target wasm cmd/main -- sgtin-decode 3074257bf7194e4000001a85
 ```
 
-GitHub Actions 固定上述工具链，在 push、pull request 和手动触发时检查格式、接口和独立向量完整性，严格构建/检查全目标，运行四目标测试及 CLI 正反向/参数错误回归。本地 native 验证平台为 Linux/GCC；不能据此宣称 Windows native 已通过。
+GitHub Actions 在 push、pull request 和手动触发时检查格式、接口和独立向量完整性，构建并检查全目标，运行 62 个 MoonBit 测试及 CLI 正反向和参数错误回归。修改向量生成器后，先执行 `python3 scripts/generate_tds_vectors.py`，再运行上述格式化与检查命令。
 
-当前源码的 61 个测试用例在四目标各通过 61/61。独立 Python 大整数 oracle 生成 1008 条正向样本（6 schemes × 7 partitions × 8 filters × 3 数值配置）、83 条非法二进制及 448 条非法数字/filter URI，不读取或调用 MoonEPC 来计算预期值。额外回归覆盖 SSCC 的 24 个保留位、250 个不支持 header 和缓冲区失败原子性。合成样本不等于官方测试集或输入穷举。
+独立 Python 脚本用大整数生成 1008 条正向向量（6 种方案 × 7 个分区 × 8 个 filter × 零值、最大值、非对称值）。每条向量只存 URI 和预期 hex。测试不调用 MoonEPC 来计算预期值，而是从 hex 直接推导 12 个网络序字节和 96 位高位优先的位串，逐一比较编码结果，再做解码往返。这样，即使编解码两端同时交换高低半字节，测试也能发现错误。
+
+另有 83 条非法二进制和 448 条非法数字/filter URI。回归还覆盖 SSCC 的全部 24 个保留位、250 个不支持的 header、缓冲区失败原子性及 offset/stride 边界。这些合成样本不是官方测试集，也没有穷举输入。
 
 ## 兼容性边界
 

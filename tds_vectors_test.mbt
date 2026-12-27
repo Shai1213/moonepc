@@ -3,6 +3,24 @@
 // 6 schemes x 7 partitions x 8 filters x 3 field profiles = 1008.
 
 ///|
+// Expand the oracle's hex digits in wire order, independently of both codecs.
+fn tds_expected_binary(hex : String) -> (Array[Byte], String) {
+  let nibbles = Array::makei(24, fn(i) {
+    "0123456789abcdef".find_code_unit(hex[i]).unwrap()
+  })
+  let bytes = Array::makei(12, fn(i) {
+    (16 * nibbles[2 * i] + nibbles[2 * i + 1]).to_byte()
+  })
+  let bits = StringBuilder(capacity=96)
+  for nibble in nibbles {
+    for mask in [8, 4, 2, 1] {
+      bits.write_char(if (nibble & mask) == 0 { '0' } else { '1' })
+    }
+  }
+  (bytes, bits.to_string())
+}
+
+///|
 test "independent TDS 2.3 SGTIN96 vectors across partitions filters and extrema" {
   let cases = [
     ("urn:epc:tag:sgtin-96:0.000000000000.0.0", "300000000000000000000000"),
@@ -407,10 +425,14 @@ test "independent TDS 2.3 SGTIN96 vectors across partitions filters and extrema"
     )
     assert_eq(@moonepc.decode_epc96(expected).unwrap().to_tag_uri(), uri)
     assert_eq(@moonepc.decode_sgtin96(expected).unwrap().to_tag_uri(), uri)
+    let (expected_bytes, expected_bits) = tds_expected_binary(expected)
     let bytes = value.encode_bytes().unwrap()
     assert_eq(bytes.length(), 12)
+    assert_eq(bytes, expected_bytes)
     assert_eq(@moonepc.decode_epc96_bytes(bytes).unwrap().to_tag_uri(), uri)
     let bits = value.encode_bit_string().unwrap()
+    assert_eq(bits.length(), 96)
+    assert_eq(bits, expected_bits)
     assert_eq(@moonepc.decode_epc96_bit_string(bits).unwrap().to_tag_uri(), uri)
     let identity = value.to_identity()
     assert_eq(identity.to_epc96().unwrap().encode_hex().unwrap(), expected)
@@ -605,10 +627,14 @@ test "independent TDS 2.3 SSCC96 vectors across partitions filters and extrema" 
     )
     assert_eq(@moonepc.decode_epc96(expected).unwrap().to_tag_uri(), uri)
     assert_eq(@moonepc.decode_sscc96(expected).unwrap().to_tag_uri(), uri)
+    let (expected_bytes, expected_bits) = tds_expected_binary(expected)
     let bytes = value.encode_bytes().unwrap()
     assert_eq(bytes.length(), 12)
+    assert_eq(bytes, expected_bytes)
     assert_eq(@moonepc.decode_epc96_bytes(bytes).unwrap().to_tag_uri(), uri)
     let bits = value.encode_bit_string().unwrap()
+    assert_eq(bits.length(), 96)
+    assert_eq(bits, expected_bits)
     assert_eq(@moonepc.decode_epc96_bit_string(bits).unwrap().to_tag_uri(), uri)
     let identity = value.to_identity()
     assert_eq(identity.to_epc96().unwrap().encode_hex().unwrap(), expected)
@@ -1027,10 +1053,14 @@ test "independent TDS 2.3 SGLN96 vectors across partitions filters and extrema" 
     )
     assert_eq(@moonepc.decode_epc96(expected).unwrap().to_tag_uri(), uri)
     assert_eq(@moonepc.decode_sgln96(expected).unwrap().to_tag_uri(), uri)
+    let (expected_bytes, expected_bits) = tds_expected_binary(expected)
     let bytes = value.encode_bytes().unwrap()
     assert_eq(bytes.length(), 12)
+    assert_eq(bytes, expected_bytes)
     assert_eq(@moonepc.decode_epc96_bytes(bytes).unwrap().to_tag_uri(), uri)
     let bits = value.encode_bit_string().unwrap()
+    assert_eq(bits.length(), 96)
+    assert_eq(bits, expected_bits)
     assert_eq(@moonepc.decode_epc96_bit_string(bits).unwrap().to_tag_uri(), uri)
     let identity = value.to_identity()
     assert_eq(identity.to_epc96().unwrap().encode_hex().unwrap(), expected)
@@ -1449,10 +1479,14 @@ test "independent TDS 2.3 GRAI96 vectors across partitions filters and extrema" 
     )
     assert_eq(@moonepc.decode_epc96(expected).unwrap().to_tag_uri(), uri)
     assert_eq(@moonepc.decode_grai96(expected).unwrap().to_tag_uri(), uri)
+    let (expected_bytes, expected_bits) = tds_expected_binary(expected)
     let bytes = value.encode_bytes().unwrap()
     assert_eq(bytes.length(), 12)
+    assert_eq(bytes, expected_bytes)
     assert_eq(@moonepc.decode_epc96_bytes(bytes).unwrap().to_tag_uri(), uri)
     let bits = value.encode_bit_string().unwrap()
+    assert_eq(bits.length(), 96)
+    assert_eq(bits, expected_bits)
     assert_eq(@moonepc.decode_epc96_bit_string(bits).unwrap().to_tag_uri(), uri)
     let identity = value.to_identity()
     assert_eq(identity.to_epc96().unwrap().encode_hex().unwrap(), expected)
@@ -1871,10 +1905,14 @@ test "independent TDS 2.3 GIAI96 vectors across partitions filters and extrema" 
     )
     assert_eq(@moonepc.decode_epc96(expected).unwrap().to_tag_uri(), uri)
     assert_eq(@moonepc.decode_giai96(expected).unwrap().to_tag_uri(), uri)
+    let (expected_bytes, expected_bits) = tds_expected_binary(expected)
     let bytes = value.encode_bytes().unwrap()
     assert_eq(bytes.length(), 12)
+    assert_eq(bytes, expected_bytes)
     assert_eq(@moonepc.decode_epc96_bytes(bytes).unwrap().to_tag_uri(), uri)
     let bits = value.encode_bit_string().unwrap()
+    assert_eq(bits.length(), 96)
+    assert_eq(bits, expected_bits)
     assert_eq(@moonepc.decode_epc96_bit_string(bits).unwrap().to_tag_uri(), uri)
     let identity = value.to_identity()
     assert_eq(identity.to_epc96().unwrap().encode_hex().unwrap(), expected)
@@ -2293,10 +2331,14 @@ test "independent TDS 2.3 GDTI96 vectors across partitions filters and extrema" 
     )
     assert_eq(@moonepc.decode_epc96(expected).unwrap().to_tag_uri(), uri)
     assert_eq(@moonepc.decode_gdti96(expected).unwrap().to_tag_uri(), uri)
+    let (expected_bytes, expected_bits) = tds_expected_binary(expected)
     let bytes = value.encode_bytes().unwrap()
     assert_eq(bytes.length(), 12)
+    assert_eq(bytes, expected_bytes)
     assert_eq(@moonepc.decode_epc96_bytes(bytes).unwrap().to_tag_uri(), uri)
     let bits = value.encode_bit_string().unwrap()
+    assert_eq(bits.length(), 96)
+    assert_eq(bits, expected_bits)
     assert_eq(@moonepc.decode_epc96_bit_string(bits).unwrap().to_tag_uri(), uri)
     let identity = value.to_identity()
     assert_eq(identity.to_epc96().unwrap().encode_hex().unwrap(), expected)

@@ -24,7 +24,9 @@ Successful commands, help and version write to stdout. Failures write diagnostic
 
 ## Verification boundary
 
-Tests cover all six supported headers, partition boundaries, malformed decimal fields, invalid binary partition values, URI identity/filter behavior, byte order, offsets and partial records. An independent Python bigint oracle supplies 1008 synthetic valid vectors and invalid-input cases; a pinned GS1 TDT implementation has separately classified differences. See [conformance evidence](gs1-tds-2.3-conformance.md). This is finite evidence, not certification against the complete GS1 test corpus.
+An independent Python bigint oracle supplies 1008 valid URI/hex pairs across all six schemes. For each pair the tests combine successive hex digits into 12 network-order bytes and expand each digit into four bits, most significant first. Neither expectation uses the library. Comparing both outputs before decoding catches ordering mistakes that matching encoder and decoder bugs could hide in a round trip.
+
+Other tests cover partition boundaries, malformed decimal fields, invalid binary partitions, identity/filter behavior, offsets and partial records. See the [conformance evidence](gs1-tds-2.3-conformance.md) for differences from the pinned GS1 TDT implementation. These finite tests do not establish GS1 certification.
 
 ## Resource contract
 
